@@ -351,7 +351,7 @@ function modelModal(m){
 
 function stopModal(m){
  const model=getModel(S.state[m]?.model),tools=model?.tools||[];let sel='';
- openModal(`<h3>${esc(m)} · Dừng máy <span class="mute">(${esc(ml(S.state[m]?.model))})</span></h3>
+ openModal(`<h3>${esc(m)} · Dừng máy <span class="mute">(${esc(mlD(S.state[m]?.model))})</span></h3>
  <div class="rgrid" id="rg">${REASONS.map(r=>`<button class="rb" data-r="${r.code}">${esc(r.name)}</button>`).join('')}</div>
  <div id="rf"></div><div class="err" id="er"></div>
  <div class="row"><button class="btn" id="mc">Hủy</button><button class="btn danger" id="mok" disabled>Bắt đầu dừng</button></div>${canWrite?'<button class="btn" id="gq" style="width:100%;margin-top:8px">📐 Yêu cầu lấy pin / dưỡng cho máy này</button>':''}`);
@@ -439,9 +439,9 @@ function renderWork(){
  h+='<div class="tiles">'+ms.map(m=>{
   const st=S.state[m]||{status:'IDLE'};let stat=stOf(m);if(!KT&&stat==='IDLE'&&st.status==='RUN'&&ranIn(m))stat='RUN';const broke=stat==='STOP'&&st.reason==='ST02',cls=broke?'BROKE':stat;
   let info;
-  if(KT)info=(mt(m).st?'<b>'+esc(mt(m).st.toUpperCase())+'</b><br>':'')+esc(ml(st.model))+'<br>'+(stat==='IDLE'?'Chưa chạy':(stat==='STOP'?esc(RN[st.reason]||'Dừng')+'<br>':'')+`<span data-since="${st.since}">${fmtDur((Date.now()-st.since)/60000)}</span>`);
+  if(KT)info=(mt(m).st?'<b>'+esc(mt(m).st.toUpperCase())+'</b><br>':'')+esc(mlD(st.model))+'<br>'+(stat==='IDLE'?'Chưa chạy':(stat==='STOP'?esc(RN[st.reason]||'Dừng')+'<br>':'')+`<span data-since="${st.since}">${fmtDur((Date.now()-st.since)/60000)}</span>`);
   else if(stat==='IDLE')info='Chưa chạy';
-  else{const e=slotEntry(m,cs);info=esc(ml(st.model))+'<br>'+(e?`✓ OK ${e.ok} · NG ${e.ng}`:'<b>Chưa nhập</b>')}
+  else{const e=slotEntry(m,cs);info=esc(mlD(st.model))+'<br>'+(e?`✓ OK ${e.ok} · NG ${e.ng}`:'<b>Chưa nhập</b>')}
   if(!KT&&mt(m).st)return`<button class="tile IDLE" disabled style="opacity:.4;cursor:not-allowed"><span class="tn">${esc(dispName(m))}</span><span class="ti"><b>${esc(mt(m).st.toUpperCase())}</b><br>không nhập</span></button>`;
   if(!KT&&isOP1(m))return`<button class="tile IDLE" disabled style="opacity:.4;cursor:not-allowed"><span class="tn">${esc(dispName(m))}</span><span class="ti">OP1<br>${esc(mt(m).x||'không nhập')}</span></button>`;
   const on=KT&&S.selMode&&S.selected.has(m);
@@ -452,7 +452,7 @@ function renderWork(){
 
 function prodModal(m){
  const i=curSlot(),o=slotEntry(m,i);
- openModal(`<h3>${esc(m)} · Time ${i+1} <span class="mute">${slotLabel(i)}</span> <span class="mute">${esc(ml(S.state[m]?.model))}</span></h3>
+ openModal(`<h3>${esc(m)} · Time ${i+1} <span class="mute">${slotLabel(i)}</span> <span class="mute">${esc(mlD(S.state[m]?.model))}</span></h3>
  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
   <label class="fld">OK (pcs)<input id="po" type="number" min="0" inputmode="numeric" value="${o?.ok??''}" style="font-size:28px;text-align:center"></label>
   <label class="fld">NG (pcs)<input id="pn" type="number" min="0" inputmode="numeric" value="${o?.ng??''}" style="font-size:28px;text-align:center"></label></div>
@@ -558,6 +558,7 @@ document.addEventListener('input',async e=>{const el=e.target;if(!el.classList||
 const isOP1=m=>(S.cfg.op1||[]).some(x=>String(x).toUpperCase()===String(m).toUpperCase());
 const shortPart=p=>String(p||'').replace(/-MC00$/,'').trim();
 const ml=p=>{const m=(S.cfg.models||[]).find(x=>x.name===p);return(m&&m.title)||p||''};
+const dn=n=>{n=String(n==null?'':n);const r=n.replace(/^\s*BW\d+\s*[-_]*\s*/i,'').trim();return r||n};const mlD=p=>dn(ml(p));
 const dispName=m=>String(m).replace(/^LMSV-/,'');
 const carryMeta=(res,old)=>Object.keys(res.machines).forEach(m=>{const o=old?.[m],n=res.machines[m];delete n.p;if(o){if(n.x===undefined&&o.x)n.x=o.x;if(n.st===undefined&&o.st)n.st=o.st}});
 const GCOL=[['kd','Nhóm kỹ thuật ca ngày'],['kn','Nhóm kỹ thuật ca đêm'],['sd','Nhóm sản lượng ca ngày'],['sn','Nhóm sản lượng ca đêm']];
@@ -566,8 +567,8 @@ const prodList=v=>String(v==null?'':v).split(/[;\n]/).map(x=>x.trim()).filter(Bo
 function assignedFor(m){const c=shiftOfNow(),sh=c.shift,A=S.cfg.assign||{};if(A.plans&&Object.keys(A.plans).length)return A.plans[c.date+'|'+sh]?.[m]||[];return A[sh]?.map?.[m]||A[sh==='D'?'N':'D']?.map?.[m]||[]}
 function modelPicker(m,sel){
  const as=assignedFor(m),seen=new Set();let h='';sel=sel||as[0]?.part||'';
- as.forEach(x=>{seen.add(x.part);h+=`<option value="${esc(x.part)}" ${x.part===sel?'selected':''}>${esc(x.name||x.part)}</option>`});
- S.cfg.models.forEach(x=>{if(x.tools.length&&!seen.has(x.name)){seen.add(x.name);h+=`<option value="${esc(x.name)}" ${x.name===sel?'selected':''}>${esc(x.title||x.name)}</option>`}});
+ as.forEach(x=>{seen.add(x.part);h+=`<option value="${esc(x.part)}" ${x.part===sel?'selected':''}>${esc(dn(x.name||x.part))}</option>`});
+ S.cfg.models.forEach(x=>{if(x.tools.length&&!seen.has(x.name)){seen.add(x.name);h+=`<option value="${esc(x.name)}" ${x.name===sel?'selected':''}>${esc(dn(x.title||x.name))}</option>`}});
  if(sel&&!seen.has(sel))h+=`<option value="${esc(sel)}" selected>${esc(sel)}</option>`;
  return`<label class="fld">Model / mã hàng${as.length?' (theo danh mục máy / MES)':''}<select id="mm">${h}<option value="__other">Khác (nhập tay)…</option></select></label><input id="mo" placeholder="Mã hàng / model" maxlength="60" style="display:none;margin-top:6px">`}
 function bindPicker(){$('#mm').onchange=()=>{$('#mo').style.display=$('#mm').value==='__other'?'block':'none'}}
@@ -661,7 +662,7 @@ function tileModal(m){
  if(stOf(m)==='IDLE')return startModal(m);
  if(st.status==='STOP')return runModal(m);
  const c=calcMachine(m);
- openModal(`<h3>${esc(m)} <span class="mute">${esc(ml(st.model))}</span></h3>
+ openModal(`<h3>${esc(m)} <span class="mute">${esc(mlD(st.model))}</span></h3>
  <div class="kv"><span>Đang chạy từ ${fmtTime(st.since)}</span><b>${fmtDur((Date.now()-st.since)/60000)}</b></div>
  <div class="kv"><span>Ca này: chạy / dừng</span><b>${fmtDur(c.run)} / ${fmtDur(c.stop)}</b></div>
  <div class="kv"><span>Sản lượng OK / NG</span><b>${c.ok} / ${c.ng}</b></div>
@@ -685,7 +686,7 @@ function renderProd(){
  if(!ms.length)return'<p class="mute">Chưa có máy.</p>';
  return'<div class="row" style="margin-bottom:6px"><button class="btn sm" data-a="quick">⚡ Xem nhanh</button></div><p class="mute">Nhập số thực tế mỗi 2 giờ, máy dừng thì nhập 0 (ô trống = chưa nhập). Sửa số đã nhập sẽ lưu lịch sử.</p><div class="grid">'+ms.map(m=>{
   const p=S.prod.find(p=>p.machine===m&&p.shift===S.ctx.shift),sl=p?.slots||{};
-  return`<div class="card" id="pc-${esc(m)}"><div class="mh"><span class="mname">${esc(m)}</span><span class="mute">${esc(ml(S.state[m]?.model))}</span></div>
+  return`<div class="card" id="pc-${esc(m)}"><div class="mh"><span class="mname">${esc(m)}</span><span class="mute">${esc(mlD(S.state[m]?.model))}</span></div>
   <table><tr><th>Khoảng</th><th class="n">OK</th><th class="n">NG</th></tr>`+hrs.map((h,i)=>{
    const late=ws+(i+1)*10800e3<=now&&!sl[i];
    return`<tr class="slot"><td>${pad(h)}:00–${pad((h+3)%24)}:00${late?' <span class="tag warn">chưa nhập</span>':''}</td>
@@ -698,7 +699,7 @@ function quickProd(){
  ms.forEach(m=>{const p=S.prod.find(p=>p.machine===m&&p.shift===S.ctx.shift),sl=Object.values(p?.slots||{}).filter(x=>x&&x.at);if(!sl.length)return;
   const last=sl.reduce((a,x)=>x.at>a.at?x:a),c=calcMachine(m);rows.push({m,at:last.at,model:last.model||S.state[m]?.model||'',ok:c.ok,ng:c.ng,by:last.by||'',stops:REASONS.filter(r=>c.by[r.code]>0.5).map(r=>r.name+' '+fmtDur(c.by[r.code]))})});
  rows.sort((a,b)=>b.at-a.at);
- const body=rows.slice(0,80).map(r=>`<tr data-qm="${esc(r.m)}" style="cursor:pointer"><td><b>${esc(dispName(r.m))}</b><div class="mute" style="font-size:11px">${fmtTime(r.at)} · ${esc(r.by)}</div></td><td>${esc(ml(r.model)||'—')}</td><td class="n">${r.ok}</td><td class="n">${r.ng}</td><td>${r.stops.length?esc(r.stops.join(', ')):'<span class="mute">—</span>'}</td></tr>`).join('');
+ const body=rows.slice(0,80).map(r=>`<tr data-qm="${esc(r.m)}" style="cursor:pointer"><td><b>${esc(dispName(r.m))}</b><div class="mute" style="font-size:11px">${fmtTime(r.at)} · ${esc(r.by)}</div></td><td>${esc(mlD(r.model)||'—')}</td><td class="n">${r.ok}</td><td class="n">${r.ng}</td><td>${r.stops.length?esc(r.stops.join(', ')):'<span class="mute">—</span>'}</td></tr>`).join('');
  openModal(`<h3>Vừa nhập · ${rows.length} máy</h3><div class="mute">Mới nhập ở trên. OK/NG là tổng cả ca; dừng máy lấy từ mục Dừng máy. Bấm một dòng để nhảy tới máy đó.</div>
  <div class="scroll" style="max-height:60vh;margin-top:8px"><table><tr><th>Máy</th><th>Model</th><th class="n">OK</th><th class="n">NG</th><th>Dừng máy</th></tr>${body||'<tr><td colspan="5" class="mute">Chưa nhập số nào trong ca này.</td></tr>'}</table></div>
  <div class="row"><button class="btn" id="mc">Đóng</button></div>`);
@@ -750,7 +751,7 @@ function runModelsCard(ms){
  const r=runModels(ms),mx=Math.max(1,...r.list.map(x=>x.v.length));
  const head=`<b>${r.live?'Máy đang chạy theo model':'Máy đã chạy trong ca theo model'}</b> <span class="mute" style="font-weight:400">· ${r.n}/${ms.length} máy · ${r.list.length} model</span>`;
  if(!r.list.length)return`<div class="card">${head}<p class="mute" style="margin:6px 0 0">${r.live?'Hiện chưa có máy nào chạy.':'Ca này không có máy nào chạy.'}</p></div>`;
- return`<div class="card">${head}`+r.list.map(x=>`<div class="hb" title="${esc(ml(x.k))}: ${esc(x.v.map(dispName).join(', '))}"><span class="nm">${esc(ml(x.k))}</span><div class="tr"><i style="width:${(x.v.length/mx*100).toFixed(0)}%"></i></div><b>${x.v.length} <span class="mute" style="font-weight:400;font-size:10px">${esc(x.v.slice(0,6).map(dispName).join(' '))}${x.v.length>6?' …':''}</span></b></div>`).join('')+'</div>'}
+ return`<div class="card">${head}`+r.list.map(x=>`<div class="hb" title="${esc(mlD(x.k))}: ${esc(x.v.map(dispName).join(', '))}"><span class="nm">${esc(mlD(x.k))}</span><div class="tr"><i style="width:${(x.v.length/mx*100).toFixed(0)}%"></i></div><b>${x.v.length} <span class="mute" style="font-weight:400;font-size:10px">${esc(x.v.slice(0,6).map(dispName).join(' '))}${x.v.length>6?' …':''}</span></b></div>`).join('')+'</div>'}
 function dashboard(ms,rows,tot,T){
  const cnt={RUN:0,STOP:0,BRK:0,IDLE:0};
  ms.forEach(m=>{const st=stOf(m);if(st==='RUN')cnt.RUN++;else if(st==='STOP')cnt[S.state[m]?.reason==='ST02'?'BRK':'STOP']++;else cnt.IDLE++});
@@ -825,9 +826,9 @@ async function saveCfg(){
 /* ---------- KHO VẬT TƯ ---------- */
 const INV_GROUPS=['Tool gia công','Dao cụ','Holder / Collet','Vật tư phụ tùng','Dầu tưới nguội','Vật tư tiêu hao','VPP'];
 /* phân loại theo cột Category của MASTER: Tool, Supplies expense (Vật tư tiêu hao), Oil (Dầu), Linh kiện dự phòng… */
-const CAT_LB={'tool':'Tool','tool gia công':'Tool','dao cụ':'Tool','holder / collet':'Tool','supplies expense':'Vật tư tiêu hao','vật tư tiêu hao':'Vật tư tiêu hao','oil':'Dầu','dầu tưới nguội':'Dầu','linh kiện dự phòng':'Linh kiện dự phòng','vật tư phụ tùng':'Linh kiện dự phòng'};
+const CAT_LB={'tool':'Tool','tool gia công':'Tool','dao cụ':'Tool','holder / collet':'Tool','supplies expense':'Vật tư tiêu hao','vật tư tiêu hao':'Vật tư tiêu hao','oil':'Dầu','dầu tưới nguội':'Dầu','linh kiện dự phòng':'Linh kiện dự phòng','vật tư phụ tùng':'Linh kiện dự phòng','subsidiary materials':'Vật tư phụ'};
 const catOf=it=>{const c=String((it&&(it.cat||it.grp))||'').trim();return c?(CAT_LB[c.toLowerCase()]||c):'Khác'};
-const CAT_ORD=['Tool','Vật tư tiêu hao','Dầu','Linh kiện dự phòng'];
+const CAT_ORD=['Tool','Vật tư tiêu hao','Vật tư phụ','Dầu','Linh kiện dự phòng'];
 const catList=()=>{const u=[...new Set(Object.values(S.items).map(catOf))];return[...CAT_ORD.filter(x=>u.includes(x)),...u.filter(x=>!CAT_ORD.includes(x)).sort(natural)]};
 const TXN={IN:'Nhập',OUT:'Xuất',USE:'Dùng',ADJ:'Điều chỉnh'};
 const money=v=>Math.round(v||0).toLocaleString('vi-VN');
@@ -1288,7 +1289,7 @@ function directOutModal(){
  openModal(`<h3>Xuất kho trực tiếp</h3><datalist id="dlI">${itemOpts()}</datalist><datalist id="dlM">${ms.map(m=>`<option value="${esc(dispName(m))}">`).join('')}</datalist>
  <div class="mute">Mục đích</div><div class="qc" id="dpu">${PURPOSES.map(p=>`<button type="button" class="chip" data-pu="${p}">${p}</button>`).join('')}</div>
  <div id="drm" hidden><label class="fld">Máy (gõ số máy)<input id="dm" list="dlM" autocomplete="off" inputmode="search" placeholder="Số máy"></label></div>
- <div id="dmw" hidden><label class="fld"><span id="dmol">Model</span><select id="dmo"><option value="">— chọn model —</option>${models.map(m=>`<option value="${esc(m.name)}">${esc(ml(m.name))}${m.title?' · '+esc(m.title):''}</option>`).join('')}</select></label><div class="mute" id="dmh"></div><div class="qc" id="dtl"></div></div>
+ <div id="dmw" hidden><label class="fld"><span id="dmol">Model</span><select id="dmo"><option value="">— chọn model —</option>${models.map(m=>`<option value="${esc(m.name)}">${esc(mlD(m.name))}${m.title?' · '+esc(m.title):''}</option>`).join('')}</select></label><div class="mute" id="dmh"></div><div class="qc" id="dtl"></div></div>
  <label class="fld" style="margin-top:8px">Quét mã hoặc gõ mã vật tư<div class="row" style="margin:4px 0 0"><input id="dsc" list="dlI" autocomplete="off" placeholder="Quét bằng máy quét rồi Enter" style="flex:1;min-width:0"><button type="button" class="btn" id="dcam">📷</button></div></label>${camBox}
  <div id="dls" style="margin-top:6px"></div>
  <label class="fld">Người nhận<input id="dto" autocomplete="off" maxlength="40" placeholder="Tên người nhận"></label>
@@ -1315,7 +1316,7 @@ function directOutModal(){
  const onMachine=()=>{const mv=($('#dm').value||'').trim(),m=mv?resolveMachine(mv):'',h=$('#dmh');
   if(!m){h.textContent=mv?'Máy không có trong danh sách.':'';return}
   const mo=S.state[m]?.model||'';
-  if(mo&&models.some(x=>x.name===mo)){$('#dmo').value=mo;h.textContent='Máy '+dispName(m)+' đang chạy model '+ml(mo)+'. Đổi nếu sai.'}
+  if(mo&&models.some(x=>x.name===mo)){$('#dmo').value=mo;h.textContent='Máy '+dispName(m)+' đang chạy model '+mlD(mo)+'. Đổi nếu sai.'}
   else{h.textContent='Máy '+dispName(m)+' chưa có model. Chọn model để hiện danh sách dao.'}
   showTools()};
  const addCode=val=>{const k=resolveItem(val);if(!k){$('#sm').textContent='Mã "'+String(val).slice(0,30)+'" không có trong danh mục.';return false}
@@ -1348,7 +1349,7 @@ function directOutModal(){
   const c=invCalc();for(const l of lines){const st=c[l.code]?.stock||0;if(l.qty>st){er.textContent='Không đủ tồn: '+l.code+' còn '+st+', xuất '+l.qty+'.';return}}
   $('#mok').disabled=true;stopCam();const base='d'+Date.now().toString(36)+uid();
   try{for(const l of lines){const x={type:'OUT',code:l.code,qty:l.qty,machine:m||'',to,purpose,note};
-    if(mo&&(tc||purpose==='RW'||purpose==='Làm JIG')){x.model=mo;x.modelName=ml(mo)}
+    if(mo&&(tc||purpose==='RW'||purpose==='Làm JIG')){x.model=mo;x.modelName=mlD(mo)}
     if(tc){if(l.slot)x.slot=l.slot;x.reason=l.reason;if(!noRun(l.reason))x.run=+l.run;if(l.back)x.back={qty:l.qty,status:l.back}}
     await addTx(x,'out_'+base+'_'+l.code)}
    closeModal();toast('Đã xuất '+lines.length+' mục cho '+to+' ('+purpose+').')}
@@ -1464,7 +1465,7 @@ function invRep(){
  // tiêu hao theo máy / model / mã
  const rq={};S.reqs.forEach(r=>rq[r.id]=r);const byM={},byD={},byI={},byP={};let uV=0;
  S.tx.filter(t=>t.type==='OUT'&&t.at>=R.a&&t.at<R.b&&S.items[t.code]&&inSel(t.code)).forEach(t=>{const v=t.qty*(t.price||P(t.code)),w=V?v:t.qty,i=byI[t.code]||(byI[t.code]={v:0});i.v+=w;const pu=t.purpose||(t.reqId?'Thay dao':'(không ghi)'),pp=byP[pu]||(byP[pu]={v:0});pp.v+=w;
-  const r=rq[t.reqId],md=t.modelName||(t.model?ml(t.model):(r&&r.src==='TC'&&r.model?(r.modelName||ml(r.model)):''));if(md){const d0=byD[md]||(byD[md]={v:0});d0.v+=w}
+  const r=rq[t.reqId],md=t.modelName||(t.model?mlD(t.model):(r&&r.src==='TC'&&r.model?(r.modelName||mlD(r.model)):''));if(md){const d0=byD[md]||(byD[md]={v:0});d0.v+=w}
   if(!t.machine)return;uV+=v;
   const m=byM[t.machine]||(byM[t.machine]={v:0});m.v+=w;if(!md){const d=byD['(không gắn model)']||(byD['(không gắn model)']={v:0});d.v+=w}});
  const top=(O,n,f)=>Object.entries(O).sort((a,b)=>b[1].v-a[1].v).slice(0,n).map(([k,x])=>f(k,x));
