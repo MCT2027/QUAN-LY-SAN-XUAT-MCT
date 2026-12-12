@@ -439,10 +439,11 @@ function renderWork(){
  h+='<div class="tiles">'+ms.map(m=>{
   const st=S.state[m]||{status:'IDLE'};let stat=stOf(m);if(!KT&&stat==='IDLE'&&st.status==='RUN'&&ranIn(m))stat='RUN';const broke=stat==='STOP'&&st.reason==='ST02',cls=broke?'BROKE':stat;
   let info;
-  if(KT)info=esc(ml(st.model))+'<br>'+(stat==='IDLE'?'Chưa chạy':(stat==='STOP'?esc(RN[st.reason]||'Dừng')+'<br>':'')+`<span data-since="${st.since}">${fmtDur((Date.now()-st.since)/60000)}</span>`);
+  if(KT)info=(mt(m).st?'<b>'+esc(mt(m).st.toUpperCase())+'</b><br>':'')+esc(ml(st.model))+'<br>'+(stat==='IDLE'?'Chưa chạy':(stat==='STOP'?esc(RN[st.reason]||'Dừng')+'<br>':'')+`<span data-since="${st.since}">${fmtDur((Date.now()-st.since)/60000)}</span>`);
   else if(stat==='IDLE')info='Chưa chạy';
   else{const e=slotEntry(m,cs);info=esc(ml(st.model))+'<br>'+(e?`✓ OK ${e.ok} · NG ${e.ng}`:'<b>Chưa nhập</b>')}
-  if(!KT&&isOP1(m))return`<button class="tile IDLE" disabled style="opacity:.4;cursor:not-allowed"><span class="tn">${esc(dispName(m))}</span><span class="ti">OP1<br>không nhập</span></button>`;
+  if(!KT&&mt(m).st)return`<button class="tile IDLE" disabled style="opacity:.4;cursor:not-allowed"><span class="tn">${esc(dispName(m))}</span><span class="ti"><b>${esc(mt(m).st.toUpperCase())}</b><br>không nhập</span></button>`;
+  if(!KT&&isOP1(m))return`<button class="tile IDLE" disabled style="opacity:.4;cursor:not-allowed"><span class="tn">${esc(dispName(m))}</span><span class="ti">OP1<br>${esc(mt(m).x||'không nhập')}</span></button>`;
   const on=KT&&S.selMode&&S.selected.has(m);
   return`<button id="pc-${esc(m)}" class="tile ${cls} ${on?'sel':''}" data-a="${KT?(S.selMode?'seltoggle':'tile'):'ptile'}" data-m="${esc(m)}">${KT&&S.selMode?`<span class="ck">${on?'✓':''}</span>`:''}<span class="tn">${esc(dispName(m))}</span><span class="ti">${info}</span></button>`}).join('')+'</div>';
  
@@ -492,19 +493,27 @@ document.addEventListener('change',async e=>{
  if(!window.XLSX){out.textContent='Chưa tải được thư viện đọc Excel, kiểm tra mạng.';return}
  try{
   out.textContent='Đang đọc file…';
-  const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});let rows=null,hi=-1;
-  for(const n of wb.SheetNames){const r=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null});const i=r.findIndex(x=>x&&x.some(c=>String(c||'').trim()==='Equip No'));if(i>=0){rows=r;hi=i;break}}
+  const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});let rows=null,hi=-1,dmRows=null,dmHi=-1;
+  const find=n=>{const r=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null});const i=r.findIndex(x=>x&&x.some(c=>String(c||'').trim()==='Equip No'));return i>=0?{r,i}:null};
+  // file 2 sheet (MCT + DM_May): chỉ thị lấy từ sheet MCT, thông tin máy lấy từ sheet DM_May
+  const nMCT=wb.SheetNames.find(n=>n.trim().toUpperCase()==='MCT'),nDM=wb.SheetNames.find(n=>n.trim().toUpperCase()==='DM_MAY');
+  if(nMCT&&nDM){const a=find(nMCT),b=find(nDM);if(a){rows=a.r;hi=a.i}if(b){dmRows=b.r;dmHi=b.i}}
+  if(!rows){for(const n of wb.SheetNames){const a=find(n);if(a){rows=a.r;hi=a.i;break}}}
   if(!rows){out.textContent='Không thấy cột "Equip No" trong file.';return}
   const H=rows[hi].map(h=>String(h||'').trim().toUpperCase()),ix=k=>H.findIndex(h=>h.startsWith(k));
   const cE=ix('EQUIP NO'),cP=ix('PART NO'),cN=ix('ITEM'),cS=ix('WORK PART'),cD=ix('WORKING DAY'),cW=ix('WORKER'),cL=ix('LINE'),cT=ix('LOẠI MÁY'),cO=ix('OP1'),cG=[['kd',ix('NHÓM KỸ THUẬT CA NGÀY')],['kn',ix('NHÓM KỸ THUẬT CA ĐÊM')],['sd',ix('NHÓM SẢN LƯỢNG CA NGÀY')],['sn',ix('NHÓM SẢN LƯỢNG CA ĐÊM')]],hasInfo=cT>=0||cO>=0||cG.some(g=>g[1]>=0),info={};
-  if(cE<0||cP<0||cS<0){out.textContent='Thiếu cột Equip No / Part No / Work Part.';return}
+  if(cE<0||cN<0||cS<0){out.textContent='Thiếu cột Equip No / ITEM NM / Work Part.';return}
   const A=JSON.parse(JSON.stringify(S.cfg.assign||{})),maps={D:{},N:{}},days={};let n=0,bad=0;
   for(const r of rows.slice(hi+1)){
    const m=String(r[cE]||'').trim();if(!m)continue;if(!/^[A-Za-z0-9_\-]+$/.test(m)){bad++;continue}
    if(hasInfo&&!info[m]){const g=i=>i>=0?String(r[i]==null?'':r[i]).trim().slice(0,60):null,o={};if(cT>=0)o.t=g(cT);cG.forEach(([f,i])=>{if(i>=0)o[f]=g(i)});if(cO>=0)o.op=/^(x|1|true)$/i.test(g(cO));info[m]=o}
-   const sh=+r[cS]===2?'N':'D',part=shortPart(r[cP]);if(!part)continue;
+   const sh=+r[cS]===2?'N':'D',part=shortPart(r[cN]);if(!part)continue;
    const a=maps[sh][m]||(maps[sh][m]=[]);if(!a.some(x=>x.part===part)){a.push({part,name:shortPart(r[cN]).slice(0,80),w:cW>=0?String(r[cW]==null?'':r[cW]).trim().slice(0,20):'',l:cL>=0?String(r[cL]==null?'':r[cL]).trim().slice(0,20):''});n++}
    if(cD>=0&&r[cD])days[sh]=String(r[cD])}
+  if(dmRows){const H2=dmRows[dmHi].map(h=>String(h||'').trim().toUpperCase()),i2=k=>H2.findIndex(h=>h.startsWith(k)),e2=i2('EQUIP NO'),t2=i2('LOẠI MÁY'),o2=i2('OP1'),x2=i2('NỘI DUNG KHÁC'),s2=i2('MÁY HỎNG'),g2=[['kd',i2('NHÓM KỸ THUẬT CA NGÀY')],['kn',i2('NHÓM KỸ THUẬT CA ĐÊM')],['sd',i2('NHÓM SẢN LƯỢNG CA NGÀY')],['sn',i2('NHÓM SẢN LƯỢNG CA ĐÊM')]];
+   for(const r of dmRows.slice(dmHi+1)){const m=String(r[e2]||'').trim();if(!m)continue;if(!/^[A-Za-z0-9_\-]+$/.test(m)){bad++;continue}
+    const g=i=>i>=0?String(r[i]==null?'':r[i]).trim().slice(0,60):null,o={};if(t2>=0)o.t=g(t2);g2.forEach(([f,i])=>{if(i>=0)o[f]=g(i)});if(o2>=0)o.op=/^(x|1|true)$/i.test(g(o2));
+    o.x=x2>=0?g(x2).slice(0,80):'';const sv=s2>=0?g(s2):'';o.st=/^(hỏng|hong)/i.test(sv)?'Hỏng':/^ng(ư|u)ng/i.test(sv)?'Ngưng':'';info[m]=o}}
   const shifts=['D','N'].filter(k=>Object.keys(maps[k]).length);
   if(!shifts.length&&!Object.keys(info).length){out.textContent='Không có dòng hợp lệ.';return}
   shifts.forEach(k=>{const d=days[k]||'';A[k]={day:d.length===8?d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6):d,map:maps[k]}});
@@ -512,7 +521,7 @@ document.addEventListener('change',async e=>{
   let ni=0;
   if(Object.keys(info).length){
    const mc=cfg.machines=cfg.machines||{},op=new Set(cfg.op1||[]);
-   Object.entries(info).forEach(([m,o])=>{const old=mc[m]||{},n={t:o.t!=null?o.t:(old.t||'')};['kd','kn','sd','sn'].forEach(f=>{n[f]=o[f]!=null?o[f]:(old[f]??old[f[0]]??'')});n.k=n.kd||n.kn;n.s=n.sd||n.sn;mc[m]=n;if(o.op!=null){o.op?op.add(m):op.delete(m)}ni++});
+   Object.entries(info).forEach(([m,o])=>{const old=mc[m]||{},n={t:o.t!=null?o.t:(old.t||'')};['kd','kn','sd','sn'].forEach(f=>{n[f]=o[f]!=null?o[f]:(old[f]??old[f[0]]??'')});n.k=n.kd||n.kn;n.s=n.sd||n.sn;n.x=o.x!=null?o.x:(old.x||'');n.st=o.st!=null?o.st:(old.st||'');mc[m]=n;if(o.op!=null){o.op?op.add(m):op.delete(m)}ni++});
    cfg.op1=[...op];
    for(const[dept,fs]of[['KT',['kd','kn']],['SL',['sd','sn']]]){
     const by={};Object.entries(info).forEach(([m,o])=>fs.forEach(f=>{const nm=o[f];if(nm){(by[nm]=by[nm]||new Set()).add(m)}}));
@@ -546,7 +555,7 @@ const isOP1=m=>(S.cfg.op1||[]).some(x=>String(x).toUpperCase()===String(m).toUpp
 const shortPart=p=>String(p||'').replace(/-MC00$/,'').trim();
 const ml=p=>{const m=(S.cfg.models||[]).find(x=>x.name===p);return(m&&m.title)||p||''};
 const dispName=m=>String(m).replace(/^LMSV-/,'');
-const carryMeta=(res,old)=>Object.keys(res.machines).forEach(m=>{const o=old?.[m],n=res.machines[m];delete n.p});
+const carryMeta=(res,old)=>Object.keys(res.machines).forEach(m=>{const o=old?.[m],n=res.machines[m];delete n.p;if(o){if(n.x===undefined&&o.x)n.x=o.x;if(n.st===undefined&&o.st)n.st=o.st}});
 const GCOL=[['kd','Nhóm kỹ thuật ca ngày'],['kn','Nhóm kỹ thuật ca đêm'],['sd','Nhóm sản lượng ca ngày'],['sn','Nhóm sản lượng ca đêm']];
 const GF={KT:['kd','kn'],SL:['sd','sn']};
 const prodList=v=>String(v==null?'':v).split(/[;\n]/).map(x=>x.trim()).filter(Boolean).slice(0,6).map(x=>x.slice(0,80));
@@ -1671,10 +1680,10 @@ const IO_DL={
  mem(){const rows=[];memKeys().forEach(g=>{const ids=S.cfg.members?.[g.dept+'|'+g.name]||[];if(!ids.length)rows.push([g.dept,g.name,'']);ids.forEach(id=>rows.push([g.dept,g.name,id]))});
   ioSave([['NguoiPhuTrach',[['Bộ phận (SL/KT/KHO)','Tên nhóm','Mã nhân viên'],...rows],[18,30,18]],ioGuide(['Mỗi dòng một người: bộ phận, tên nhóm (đúng như trong Nhóm phụ trách), mã nhân viên.','Nhóm nào có trong file thì danh sách của nhóm đó được thay bằng danh sách trong file; nhóm không có trong file giữ nguyên.','Muốn xoá một người: xoá dòng của người đó. Nhóm chưa có ai để trống ô Mã nhân viên.'])],'MCT_NguoiPhuTrach')},
  mes(){const A=S.cfg.assign||{},c=S.cfg,op=new Set(c.op1||[]),mc=c.machines||{},names=[...new Set([...Object.keys(mc),...['D','N'].flatMap(k=>Object.keys((A[k]||{}).map||{}))])].sort(natural),rows=[];
-  names.forEach(m=>{const o=mc[m]||{},inf=[o.t||'',o.kd??o.k??'',o.kn??o.k??'',o.sd??o.s??'',o.sn??o.s??'',op.has(m)?'x':''],L=[];
-   ['D','N'].forEach((k,ki)=>((A[k]||{}).map||{})[m]&&A[k].map[m].forEach(x=>L.push([A[k].day?+String(A[k].day).replace(/-/g,''):'',m,x.w||'',ki+1,x.l||'',x.part||'',x.name||''])));
+  names.forEach(m=>{const o=mc[m]||{},inf=[o.t||'',o.kd??o.k??'',o.kn??o.k??'',o.sd??o.s??'',o.sn??o.s??'',op.has(m)?'x':'',o.x||'',o.st||''],L=[];
+   ['D','N'].forEach((k,ki)=>((A[k]||{}).map||{})[m]&&A[k].map[m].forEach(x=>L.push([A[k].day?+String(A[k].day).replace(/-/g,''):'',m,x.w||'',ki+1,x.l||'','',x.part||x.name||''])));
    (L.length?L:[['',m,'','','','','']]).forEach(l=>rows.push(l.concat(inf)))});
-  ioSave([['DM_May',[['Working Day','Equip No','Worker ID','Work Part ( 1: Day, 2: Night )','Line Code ( MCT Line )','Part No','ITEM NM','Loại máy',...GCOL.map(x=>x[1]),'OP1 (x)'],...rows],[12,14,11,14,14,16,34,10,16,16,16,16,8]]],'MCT_DM_May')},
+  ioSave([['DM_May',[['Working Day','Equip No','Worker ID','Work Part ( 1: Day, 2: Night )','Line Code ( MCT Line )','Part No','ITEM NM','Loại máy',...GCOL.map(x=>x[1]),'OP1 (x)','Nội dung khác','Máy hỏng / ngưng'],...rows],[12,14,11,14,14,16,34,10,16,16,16,16,8,30,14]]],'MCT_DM_May')},
  mc(){mcDownload()},
  tpl(){ioSave([['DM_VatTu',[['Mã vật tư','Tên','Nhóm','Quy cách','ĐVT','Barcode','Tồn tối thiểu','Đơn giá (VND)','Tồn kho']],[16,34,18,18,8,16,14,14,10]],['NhapKho',[['Mã vật tư','Số lượng','Số phiếu / NCC']],[16,12,24]],...catalogSheets(),ioGuide(['DM_VatTu: danh mục vật tư. Nhóm: '+INV_GROUPS.join(', ')+'. Tồn kho = tồn đầu kỳ (số nguyên). Mã vật tư chỉ gồm chữ, số, - _ .','NhapKho: mỗi dòng một lần nhập kho (mã vật tư phải có trong DM_VatTu hoặc đã có trong kho). Số lượng là số nguyên lớn hơn 0.','Model_Dao, DM_May: đang là dữ liệu hiện tại, sửa rồi nạp lại. Sheet nào không cần nạp thì để trống hoặc xoá.','Điền xong chọn Tải lên ở mục này.'])],'MCT_Database_Form')}};
 const ioRows=(wb,pref,first)=>{const nm=wb.SheetNames.includes(pref)?pref:wb.SheetNames[0],A=XLSX.utils.sheet_to_json(wb.Sheets[nm],{header:1,defval:''});
