@@ -485,7 +485,7 @@ function applyMine(){
 async function hydrate(){if(!user)return;const els=[...document.querySelectorAll('[data-pid]')];if(!els.length)return;
  const ps=await user.profiles([...new Set(els.map(e=>e.dataset.pid))]);els.forEach(e=>e.textContent=ps[e.dataset.pid]?.name||'Người dùng')}
 function mesCard(){
- const A=S.cfg.assign||{},st=['D','N'].filter(k=>A[k]).map(k=>`Ca ${k==='D'?'ngày':'đêm'}: ${esc(A[k].day)} · ${Object.keys(A[k].map).length} máy`).join('<br>')||'Chưa nạp dữ liệu.';
+ const A=S.cfg.assign||{},pl=Object.keys(A.plans||{}).sort(),st=pl.length?pl.map(k=>{const[d,sh]=k.split('|');return`${esc(d.slice(8)+'/'+d.slice(5,7))} ${sh==='D'?'ngày':'đêm'}: ${Object.keys(A.plans[k]).length} máy`}).join('<br>'):['D','N'].filter(k=>A[k]).map(k=>`Ca ${k==='D'?'ngày':'đêm'}: ${esc(A[k].day)} · ${Object.keys(A[k].map).length} máy`).join('<br>')||'Chưa nạp dữ liệu.';
  return`<div class="card" style="margin-top:10px"><h3>Nạp DM_May</h3><p class="mute">Chọn file Excel có sheet <b>DM_May</b> (hoặc file User Reg tải từ MES). App lấy: máy chạy mã hàng nào theo ca, tên hàng (ITEM NM), người đăng ký, và nếu có cả Loại máy, Nhóm kỹ thuật, Nhóm sản lượng, OP1 thì cập nhật luôn. Máy mới chưa có nhóm được đưa vào "MCT (chưa phân nhóm)". Mỗi ngày nạp lại một lần.</p>
  ${ioBar('mes','Tải xuống: file DM_May đúng bố cục như Sheet. Tải lên: chọn file DM_May hoặc User Reg.')}<input type="file" id="mesfile" accept=".xlsx,.xls" style="display:none"><div id="mesout" class="mute" style="margin-top:6px">${st}</div></div>`}
 document.addEventListener('change',async e=>{
@@ -503,13 +503,13 @@ document.addEventListener('change',async e=>{
   const H=rows[hi].map(h=>String(h||'').trim().toUpperCase()),ix=k=>H.findIndex(h=>h.startsWith(k));
   const cE=ix('EQUIP NO'),cP=ix('PART NO'),cN=ix('ITEM'),cS=ix('WORK PART'),cD=ix('WORKING DAY'),cW=ix('WORKER'),cL=ix('LINE'),cT=ix('LOẠI MÁY'),cO=ix('OP1'),cG=[['kd',ix('NHÓM KỸ THUẬT CA NGÀY')],['kn',ix('NHÓM KỸ THUẬT CA ĐÊM')],['sd',ix('NHÓM SẢN LƯỢNG CA NGÀY')],['sn',ix('NHÓM SẢN LƯỢNG CA ĐÊM')]],hasInfo=cT>=0||cO>=0||cG.some(g=>g[1]>=0),info={};
   if(cE<0||cN<0||cS<0){out.textContent='Thiếu cột Equip No / ITEM NM / Work Part.';return}
-  const A=JSON.parse(JSON.stringify(S.cfg.assign||{})),maps={D:{},N:{}},days={};let n=0,bad=0;
+  const A=JSON.parse(JSON.stringify(S.cfg.assign||{})),maps={D:{},N:{}},days={},plans={};let n=0,bad=0;const isoD=d=>{d=String(d||'').replace(/\D/g,'');return d.length===8?d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6):''};
   for(const r of rows.slice(hi+1)){
    const m=String(r[cE]||'').trim();if(!m)continue;if(!/^[A-Za-z0-9_\-]+$/.test(m)){bad++;continue}
    if(hasInfo&&!info[m]){const g=i=>i>=0?String(r[i]==null?'':r[i]).trim().slice(0,60):null,o={};if(cT>=0)o.t=g(cT);cG.forEach(([f,i])=>{if(i>=0)o[f]=g(i)});if(cO>=0)o.op=/^(x|1|true)$/i.test(g(cO));info[m]=o}
    const sh=+r[cS]===2?'N':'D',part=shortPart(r[cN]);if(!part)continue;
    const a=maps[sh][m]||(maps[sh][m]=[]);if(!a.some(x=>x.part===part)){a.push({part,name:shortPart(r[cN]).slice(0,80),w:cW>=0?String(r[cW]==null?'':r[cW]).trim().slice(0,20):'',l:cL>=0?String(r[cL]==null?'':r[cL]).trim().slice(0,20):''});n++}
-   if(cD>=0&&r[cD])days[sh]=String(r[cD])}
+   if(cD>=0&&r[cD]){days[sh]=String(r[cD]);const dk=isoD(r[cD]);if(dk){const pm=plans[dk+'|'+sh]||(plans[dk+'|'+sh]={}),pa=pm[m]||(pm[m]=[]);if(!pa.some(x=>x.part===part))pa.push({part,w:cW>=0?String(r[cW]==null?'':r[cW]).trim().slice(0,20):'',l:cL>=0?String(r[cL]==null?'':r[cL]).trim().slice(0,20):''})}}}
   if(dmRows){const H2=dmRows[dmHi].map(h=>String(h||'').trim().toUpperCase()),i2=k=>H2.findIndex(h=>h.startsWith(k)),e2=i2('EQUIP NO'),t2=i2('LOẠI MÁY'),o2=i2('OP1'),x2=i2('NỘI DUNG KHÁC'),s2=i2('MÁY HỎNG'),g2=[['kd',i2('NHÓM KỸ THUẬT CA NGÀY')],['kn',i2('NHÓM KỸ THUẬT CA ĐÊM')],['sd',i2('NHÓM SẢN LƯỢNG CA NGÀY')],['sn',i2('NHÓM SẢN LƯỢNG CA ĐÊM')]];
    for(const r of dmRows.slice(dmHi+1)){const m=String(r[e2]||'').trim();if(!m)continue;if(!/^[A-Za-z0-9_\-]+$/.test(m)){bad++;continue}
     const g=i=>i>=0?String(r[i]==null?'':r[i]).trim().slice(0,60):null,o={};if(t2>=0)o.t=g(t2);g2.forEach(([f,i])=>{if(i>=0)o[f]=g(i)});if(o2>=0)o.op=/^(x|1|true)$/i.test(g(o2));
@@ -517,6 +517,10 @@ document.addEventListener('change',async e=>{
   const shifts=['D','N'].filter(k=>Object.keys(maps[k]).length);
   if(!shifts.length&&!Object.keys(info).length){out.textContent='Không có dòng hợp lệ.';return}
   shifts.forEach(k=>{const d=days[k]||'';A[k]={day:d.length===8?d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6):d,map:maps[k]}});
+  if(shifts.length)['D','N'].forEach(k=>{if(!shifts.includes(k))delete A[k]}); // ca không có dòng nào trong file thì bỏ bản 'mới nhất' của ca đó
+  // kế hoạch theo từng ngày + ca (cột Working Day): file mới chỉ thay đúng các ngày-ca có trong file, giữ nguyên ca đang chạy; giữ 3 ngày gần nhất
+  if(Object.keys(plans).length){const P=Object.assign({},A.plans||{},plans),mx=Object.keys(P).map(k=>k.slice(0,10)).sort().pop(),lim=new Date(mx+'T00:00:00');lim.setDate(lim.getDate()-2);const ls=lim.getFullYear()+'-'+String(lim.getMonth()+1).padStart(2,'0')+'-'+String(lim.getDate()).padStart(2,'0');
+   Object.keys(P).forEach(k=>{if(k.slice(0,10)<ls)delete P[k]});A.plans=P}
   const cfg=JSON.parse(JSON.stringify(S.cfg));cfg.assign=A;
   let ni=0;
   if(Object.keys(info).length){
@@ -559,7 +563,7 @@ const carryMeta=(res,old)=>Object.keys(res.machines).forEach(m=>{const o=old?.[m
 const GCOL=[['kd','Nhóm kỹ thuật ca ngày'],['kn','Nhóm kỹ thuật ca đêm'],['sd','Nhóm sản lượng ca ngày'],['sn','Nhóm sản lượng ca đêm']];
 const GF={KT:['kd','kn'],SL:['sd','sn']};
 const prodList=v=>String(v==null?'':v).split(/[;\n]/).map(x=>x.trim()).filter(Boolean).slice(0,6).map(x=>x.slice(0,80));
-function assignedFor(m){const sh=shiftOfNow().shift,A=S.cfg.assign||{};return A[sh]?.map?.[m]||A[sh==='D'?'N':'D']?.map?.[m]||[]}
+function assignedFor(m){const c=shiftOfNow(),sh=c.shift,A=S.cfg.assign||{};if(A.plans&&Object.keys(A.plans).length)return A.plans[c.date+'|'+sh]?.[m]||[];return A[sh]?.map?.[m]||A[sh==='D'?'N':'D']?.map?.[m]||[]}
 function modelPicker(m,sel){
  const as=assignedFor(m),seen=new Set();let h='';sel=sel||as[0]?.part||'';
  as.forEach(x=>{seen.add(x.part);h+=`<option value="${esc(x.part)}" ${x.part===sel?'selected':''}>${esc(x.name||x.part)}</option>`});
