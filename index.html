@@ -26,6 +26,22 @@ html[data-theme=dark] .seg button.on,html:not([data-theme=light]) .seg button.on
 .pill.on{border-color:var(--acc);color:var(--acc);background:var(--card);box-shadow:inset 0 0 0 1px var(--acc)}
 .pill.on::before{content:"✓ "}
 .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}@media(max-width:560px){.fgrid{grid-template-columns:1fr}}
+
+@media(max-width:640px){
+header{padding:4px 8px}nav{margin-top:0}nav button{padding:8px 9px;font-size:15px}.ibtn{min-width:34px;min-height:34px;font-size:14px}.top .btn.sm{min-height:34px;padding:4px 8px;font-size:13px}
+main{padding:8px}
+.rep h2{font-size:15px;margin:12px 0 6px}.rep .card{padding:8px}.rep .kpis4{gap:6px}.rep .kpi.big{padding:6px 8px}.rep .kpv{font-size:17px}.rep .kl{font-size:11px}.rep .ks{font-size:11px}
+.rep th,.rep td{padding:4px 5px;font-size:13px}
+}
+.rtitle{padding:8px 10px;margin-bottom:8px;border-radius:12px}.rtitle .rt1{font-size:15px}.rtitle .rt2{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62vw}.rtitle .ibtn{min-width:34px;min-height:34px}.rtitle .rtb{display:flex;gap:6px;flex:none}
+.fp{padding:8px;margin-bottom:8px;border-radius:12px}.fp .rowx{display:flex;gap:6px;margin-bottom:6px;align-items:center}.fp .rowx:last-child{margin-bottom:0}
+.fp .pills{flex-wrap:nowrap;overflow-x:auto;gap:5px;scrollbar-width:none}.fp .pills::-webkit-scrollbar,.seg::-webkit-scrollbar{display:none}
+.pill{padding:3px 10px;font-size:13px;min-height:30px;white-space:nowrap;flex:none}
+.seg{padding:2px;border-radius:9px;scrollbar-width:none}.seg button{padding:5px 9px;font-size:13px;min-height:30px}
+.fp select.sel{min-height:34px;padding:2px 6px;font-size:13px;font-weight:700;border-radius:9px;flex:1 1 0;min-width:0}.fp .rowx .seg{flex:1 1 auto;min-width:0}.fp .rowx .seg.s1{flex:0 0 auto}
+.pill{border-radius:10px;border-width:1.5px}.pill.on{background:var(--acc);color:#fff;box-shadow:none}html[data-theme=dark] .pill.on,html:not([data-theme=light]) .pill.on{color:#10131a}.pill.on::before{content:"✓ "}
+.seg{border-radius:12px;gap:3px}.seg button{border-radius:9px;border:1px solid var(--line);background:var(--card)}.seg button.on{border-color:var(--acc)}
+.fp select.sel{border-radius:10px;border:1.5px solid var(--line);background:var(--card)}
 @media print{header,.kbar,.noprint,#modal,.ibtn,.fp{display:none!important}main{max-width:none;padding:0}.rtitle{background:#1d4ed8!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -795,8 +811,11 @@ async function saveCfg(){
 
 /* ---------- KHO VẬT TƯ ---------- */
 const INV_GROUPS=['Tool gia công','Dao cụ','Holder / Collet','Vật tư phụ tùng','Dầu tưới nguội','Vật tư tiêu hao','VPP'];
-const CATS={'Tool':['Tool gia công','Dao cụ','Holder / Collet'],'Vật tư tiêu hao':['Vật tư tiêu hao','Dầu tưới nguội'],'VPP':['VPP'],'Phụ tùng':['Vật tư phụ tùng']};
-const catOf=g=>Object.keys(CATS).find(c=>CATS[c].includes(g))||'Khác';
+/* phân loại theo cột Category của MASTER: Tool, Supplies expense (Vật tư tiêu hao), Oil (Dầu), Linh kiện dự phòng… */
+const CAT_LB={'tool':'Tool','tool gia công':'Tool','dao cụ':'Tool','holder / collet':'Tool','supplies expense':'Vật tư tiêu hao','vật tư tiêu hao':'Vật tư tiêu hao','oil':'Dầu','dầu tưới nguội':'Dầu','linh kiện dự phòng':'Linh kiện dự phòng','vật tư phụ tùng':'Linh kiện dự phòng'};
+const catOf=it=>{const c=String((it&&(it.cat||it.grp))||'').trim();return c?(CAT_LB[c.toLowerCase()]||c):'Khác'};
+const CAT_ORD=['Tool','Vật tư tiêu hao','Dầu','Linh kiện dự phòng'];
+const catList=()=>{const u=[...new Set(Object.values(S.items).map(catOf))];return[...CAT_ORD.filter(x=>u.includes(x)),...u.filter(x=>!CAT_ORD.includes(x)).sort(natural)]};
 const TXN={IN:'Nhập',OUT:'Xuất',USE:'Dùng',ADJ:'Điều chỉnh'};
 const money=v=>Math.round(v||0).toLocaleString('vi-VN');
 const isKeeper=()=>isAdmin||(S.remote?S.role==='keeper':(!!myId&&(S.cfg.members?.['KHO|Thủ kho']||[]).includes(myId)));
@@ -1059,13 +1078,13 @@ function gLoanModal(id){const g=S.gauges[id];if(!g)return;const h=gHold(id),st=g
 document.addEventListener('input',e=>{if(e.target.id==='gsearch'){S.gq=e.target.value;const l=$('#glist');if(l)l.innerHTML=gRows()}});
 function homeResults(q){
  const c=invCalc(),ql=String(q||'').trim().toLowerCase(),cat=S.hc||'ALL',keeper=isKeeper();
- const ks=Object.keys(S.items).sort(natural).filter(k=>{const it=S.items[k];return(cat==='ALL'||catOf(it.grp)===cat)&&(k+' '+it.name+' '+(it.barcode||'')+' '+(it.spec||'')).toLowerCase().includes(ql)}).slice(0,30);
+ const ks=Object.keys(S.items).sort(natural).filter(k=>{const it=S.items[k];return(cat==='ALL'||catOf(it)===cat)&&(k+' '+it.name+' '+(it.barcode||'')+' '+(it.spec||'')).toLowerCase().includes(ql)}).slice(0,30);
  return ks.map(k=>{const it=S.items[k],x=c[k],low=x.stock<=(+it.min||0);
   return`<div class="krow" data-a="item" data-c="${esc(k)}" style="cursor:pointer"><div style="min-width:0"><b>${esc(k)}</b> <span class="mute">${esc(it.spec||'')}</span><div>${esc(it.name)}</div></div><div style="text-align:right;flex:none"><b style="font-size:18px;${low?'color:var(--stop)':''}">${x.stock}</b> <span class="mute">${esc(it.unit||'')}</span><div class="row" style="margin:2px 0 0;justify-content:flex-end;gap:4px"><button class="btn sm" data-a="qreq" data-c="${esc(k)}" title="Yêu cầu">📝</button>${keeper?`<button class="btn sm" data-a="qin" data-c="${esc(k)}" title="Nhập">📥</button>`:''}</div></div></div>`}).join('')||'<p class="mute">Không tìm thấy.</p>'}
 function invHome(keeper,pend){
- const c=invCalc(),cat=S.hc||'ALL',inC=k=>cat==='ALL'||catOf(S.items[k]?.grp)===cat,now=Date.now(),d7=now-7*864e5;
+ const c=invCalc(),cat=S.hc||'ALL',inC=k=>cat==='ALL'||catOf(S.items[k])===cat,now=Date.now(),d7=now-7*864e5;
  const ks=Object.keys(S.items).filter(inC);let val=0;const low=[],byG={};
- ks.forEach(k=>{const it=S.items[k],x=c[k],v=x.stock*(+it.price||0);val+=v;const g=it.grp||'Khác';(byG[g]=byG[g]||{n:0,v:0}).n++;byG[g].v+=v;if(x.stock<=(+it.min||0))low.push(k)});
+ ks.forEach(k=>{const it=S.items[k],x=c[k],v=x.stock*(+it.price||0);val+=v;const g=catOf(it);(byG[g]=byG[g]||{n:0,v:0}).n++;byG[g].v+=v;if(x.stock<=(+it.min||0))low.push(k)});
  low.sort((a,b)=>(c[a].stock-(+S.items[a].min||0))-(c[b].stock-(+S.items[b].min||0)));
  const out7=S.tx.filter(t=>t.type==='OUT'&&t.machine&&t.at>=d7&&inC(t.code));let cost7=0;const bm={};
  out7.forEach(t=>{const v=t.qty*(t.price||+S.items[t.code]?.price||0);cost7+=v;bm[t.machine]=(bm[t.machine]||0)+v});
@@ -1074,8 +1093,8 @@ function invHome(keeper,pend){
  const pl=S.reqs.filter(r=>r.status==='PEND'&&(cat==='ALL'||(r.lines||[]).some(l=>inC(l.code))));
  const mine=S.reqs.filter(r=>(myId&&r.byId===myId)||(!myId&&r.by===who())).slice(0,4);
  const stTag=r=>r.status==='PEND'?'<span class="tag warn">Chờ xuất</span>':r.status==='DONE'?'<span class="tag RUN">Đã xuất</span>':'<span class="tag STOP">Từ chối</span>';
- const cats=['ALL',...Object.keys(CATS)];if(Object.keys(S.items).some(k=>catOf(S.items[k].grp)==='Khác'))cats.push('Khác');
- const cnt=k=>k==='ALL'?Object.keys(S.items).length:Object.keys(S.items).filter(x=>catOf(S.items[x].grp)===k).length;
+ const cats=['ALL',...catList()];
+ const cnt=k=>k==='ALL'?Object.keys(S.items).length:Object.keys(S.items).filter(x=>catOf(S.items[x])===k).length;
  let h=`<div class="hsrch"><input id="hsearch" placeholder="Tìm nhanh: mã, tên, barcode…" autocomplete="off" value="${esc(S.hq||'')}"><button class="btn" data-a="hscan">📷</button></div><video id="hcv" hidden playsinline muted style="width:100%;border-radius:12px;margin-top:6px;max-height:200px;background:#000"></video><div class="mute" id="hsm"></div>
  <div class="hrow"><div class="chips hcats">${cats.map(k=>`<button class="chip ${cat===k?'on':''}" data-a="hc" data-k="${esc(k)}">${k==='ALL'?'Tất cả':esc(k)} <span style="opacity:.7">${cnt(k)}</span></button>`).join('')}${(()=>{const c=gCounts(),w=c.over+c.soon;return`<button class="chip" data-a="kho" data-k="gauge">📐 Dụng cụ đo <span style="opacity:.7">${c.all+c.bad}</span>${w?` <span class="kbd" style="position:static;display:inline-block">${w}</span>`:''}</button>`})()}</div></div>
  <div id="hres" ${S.hq?'':'hidden'}>${S.hq?homeResults(S.hq):''}</div><div id="hrep" ${S.hq?'hidden':''}>`;
@@ -1098,20 +1117,20 @@ function invOut(){
 function stockRows(){
  const c=invCalc(),q=S.kq.trim().toLowerCase();
  const list=Object.keys(S.items).sort(natural).filter(k=>{const it=S.items[k];
-  if(S.kg==='LOW')return c[k].stock<=(+it.min||0);if(S.kg!=='ALL'&&catOf(it.grp)!==S.kg)return false;
+  if(S.kg==='LOW')return c[k].stock<=(+it.min||0);if(S.kg!=='ALL'&&catOf(it)!==S.kg)return false;
   return!q||(k+' '+it.name+' '+(it.barcode||'')+' '+(it.spec||'')).toLowerCase().includes(q)});
  return list.map(k=>{const it=S.items[k],x=c[k],low=x.stock<=(+it.min||0);
   return`<tr data-a="item" data-c="${esc(k)}" style="cursor:pointer"><td><b>${esc(k)}</b><div class="mute">${esc(it.name)}${it.spec?' · '+esc(it.spec):''}</div></td><td class="n"><b>${x.stock}</b> ${esc(it.unit||'')}${low?' <span class="tag warn">thấp</span>':''}<div class="mute">min ${+it.min||0}</div></td><td class="n">${money(x.stock*(+it.price||0))}</td></tr>`}).join('')||'<tr><td colspan="4" class="mute">Không có mã nào.</td></tr>'}
 function invStock(){
  const c=invCalc(),ks=Object.keys(S.items);let val=0,low=0;ks.forEach(k=>{val+=c[k].stock*(+S.items[k].price||0);if(c[k].stock<=(+S.items[k].min||0))low++});
  return`<div class="kpis"><div class="kpi"><div class="kl">Số mã</div><div class="kpv">${ks.length}</div></div><div class="kpi"><div class="kl">Giá trị tồn</div><div class="kpv">${money(val)}</div></div><div class="kpi"><div class="kl">Dưới tối thiểu</div><div class="kpv" style="color:${low?'var(--warn)':'inherit'}">${low}</div></div></div>
- <div class="chips" style="padding:6px 0!important">${['ALL','LOW',...Object.keys(CATS)].map(g=>`<button class="chip ${S.kg===g?'on':''}" data-a="kg" data-k="${esc(g)}">${g==='ALL'?'Tất cả':g==='LOW'?'Dưới mức':esc(g)}</button>`).join('')}</div>
+ <div class="chips" style="padding:6px 0!important">${['ALL','LOW',...catList()].map(g=>`<button class="chip ${S.kg===g?'on':''}" data-a="kg" data-k="${esc(g)}">${g==='ALL'?'Tất cả':g==='LOW'?'Dưới mức':esc(g)}</button>`).join('')}</div>
  <input id="ksearch" placeholder="Tìm mã, tên, barcode…" value="${esc(S.kq)}" style="width:100%;margin-bottom:6px">
  <div class="card scroll" style="padding:4px 8px"><table><thead><tr><th>Mã / tên</th><th class="n">Tồn kho</th><th class="n">Giá trị</th></tr></thead><tbody id="klist">${stockRows()}</tbody></table></div>
  <p class="mute">Tồn kho = nhập − xuất ± điều chỉnh.</p><div class="row"><button class="btn" data-a="kho" data-k="rep" data-go="vrep">📊 Báo cáo vật tư</button></div>${kkCard()}`}
 function itemModal(code){
  const it=S.items[code];if(!it)return;const x=invCalc()[code],h=S.tx.filter(t=>t.code===code).slice(0,15);
- openModal(`<h3>${esc(code)} · ${esc(it.name)}</h3><div class="kv"><span>Nhóm</span><b>${esc(it.grp||'')}</b></div><div class="kv"><span>Quy cách / ĐVT</span><b>${esc(it.spec||'–')} / ${esc(it.unit||'–')}</b></div><div class="kv"><span>Tồn kho</span><b>${x.stock}</b></div><div class="kv"><span>Tồn tối thiểu / đơn giá</span><b>${+it.min||0} / ${money(it.price)}</b></div><div class="kv"><span>Barcode</span><b>${esc(it.barcode||'–')}</b></div>
+ openModal(`<h3>${esc(code)} · ${esc(it.name)}</h3><div class="kv"><span>Nhóm</span><b>${esc(catOf(it))}</b></div><div class="kv"><span>Quy cách / ĐVT</span><b>${esc(it.spec||'–')} / ${esc(it.unit||'–')}</b></div><div class="kv"><span>Tồn kho</span><b>${x.stock}</b></div><div class="kv"><span>Tồn tối thiểu / đơn giá</span><b>${+it.min||0} / ${money(it.price)}</b></div><div class="kv"><span>Barcode</span><b>${esc(it.barcode||'–')}</b></div>
  <h2 style="font-size:14px">15 giao dịch gần nhất</h2><div class="scroll"><table>${h.map(txRow).join('')||'<tr><td class="mute">Chưa có.</td></tr>'}</table></div>
  <div class="row">${isKeeper()?`<button class="btn" id="kadj">Điều chỉnh tồn</button>`:''}<button class="btn" id="kx">Đóng</button></div>`);
  $('#kx').onclick=closeModal;
@@ -1176,7 +1195,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-kk]'
    await db.doc('inv_req/kk_'+r.id).set({id:'kk_'+r.id,kind:'KK',status:'KK',at:Date.now(),by:who(),byId:myId||null,kkId:r.id,lines:r.lines.map(x=>({c:x.code,b:x.book,n:x.counted,t:x.note}))});
    await db.doc('inv_req/kk_lock').update({status:'OFF',closedAt:Date.now(),closedBy:who(),counted:r.n,diff:r.nd});
    window._kk=null;toast('Đã chốt kiểm kê: '+r.n+' mã đã đếm, '+r.nd+' mã lệch. Kho mở lại.')}catch(x){t.disabled=false;toast('Lỗi: '+(x.message||x)+'. Bấm lại để ghi tiếp (ghi lặp không bị trùng).')}}});
-document.addEventListener('change',e=>{const id=e.target.id;if(id==='rpf'||id==='rpt'){if(id==='rpf')S.rf=e.target.value;else S.rt=e.target.value;S.rp='';rr()}});
+document.addEventListener('change',e=>{const id=e.target.id;if(id==='rpsel'){repPeriod(e.target.value);rr();return}if(id==='rgrsel'){S.rgr=e.target.value;rr();return}if(id==='rpf'||id==='rpt'){if(id==='rpf')S.rf=e.target.value;else S.rt=e.target.value;S.rp='';rr()}});
 document.addEventListener('change',async e=>{if(e.target.id!=='kkfile')return;const f=e.target.files[0],out=document.getElementById('kkout');if(!f||!out)return;
  if(!window.XLSX){out.innerHTML='<div class="err">Chưa tải được thư viện đọc Excel.</div>';return}
  try{const r=kkParse(XLSX.read(await f.arrayBuffer(),{type:'array'}));window._kk=r;
@@ -1382,6 +1401,8 @@ function rejModal(id){
   await db.doc('inv_req/'+id).update({status:'REJ',note:n,handler:who(),handlerId:myId||null,doneAt:Date.now()});closeModal()}}
 /* ---------- BÁO CÁO KHO: tổng thể + theo nhóm + cảnh báo + tiêu hao theo máy/model ---------- */
 S.rf='';S.rt='';S.rg='';S.rp='m';
+function repPeriod(k){const n=new Date(),y=n.getFullYear(),m=n.getMonth();S.rp=k;
+ if(k==='t'){S.rf=S.rt=todayStr()}else if(k==='7'){S.rf=addDays(todayStr(),-6);S.rt=todayStr()}else if(k==='m'){S.rf=fmtDate(new Date(y,m,1));S.rt=todayStr()}else if(k==='l'){S.rf=fmtDate(new Date(y,m-1,1));S.rt=fmtDate(new Date(y,m,0))}else if(k==='q'){S.rf=fmtDate(new Date(y,Math.floor(m/3)*3,1));S.rt=todayStr()}else if(k==='y'){S.rf=fmtDate(new Date(y,0,1));S.rt=todayStr()}else{S.rf='2000-01-01';S.rt=todayStr()}}
 function repRange(){const t=todayStr();let f=S.rf,e=S.rt;if(!dayNum(f)&&dayNum(f)!==0)f=t.slice(0,8)+'01';if(!dayNum(e)&&dayNum(e)!==0)e=t;if(dayNum(f)>dayNum(e)){const x=f;f=e;e=x}
  const a=new Date(f+'T00:00:00').getTime(),b=new Date(e+'T00:00:00').getTime()+864e5;return{f,e,a,b}}
 function repCalc(){
@@ -1391,8 +1412,8 @@ function repCalc(){
   if(t.at<R.a){x.op+=sg;return}
   x.n++;if(t.type==='IN')x.in+=t.qty;else if(t.type==='OUT')x.out+=t.qty;else if(t.type==='ADJ')x.adj+=t.qty});
  for(const k in o)o[k].cl=o[k].op+o[k].in-o[k].out+o[k].adj;return{R,o}}
-S.rsel=new Set();S.rm='q';S.rgr='d';
-const REP_G=()=>[...INV_GROUPS,'Khác'];
+S.rsel=new Set();S.rm='q';S.rgr='d';S.rfo=load('mct_rfo')==='0'?false:true;
+const REP_G=catList;
 function repBars(labels,ser,fmt){ // biểu đồ cột nhóm bằng SVG
  const W=320,H=150,L=4,B=22,T=8,n=labels.length;if(!n)return'<p class="mute">Chưa có dữ liệu trong kỳ.</p>';
  const mx=Math.max(1,...ser.flatMap(x=>x.v)),bw=(W-L*2)/n,gw=Math.max(2,bw*.8),w1=gw/ser.length,step=Math.ceil(n/8);
@@ -1408,7 +1429,7 @@ function renderVrep(){
  if(!(S.loaded.items&&S.loaded.tx&&S.loaded.reqs))return'<p class="mute">Đang tải kho…</p>';
  return invRep()}
 function invRep(){
- const{R,o}=repCalc(),P=k=>+S.items[k]?.price||0,sel=S.rsel,gOf=k=>S.items[k]?.grp||'Khác',inSel=k=>!sel.size||sel.has(gOf(k)),V=S.rm==='v';
+ const{R,o}=repCalc(),P=k=>+S.items[k]?.price||0,sel=S.rsel,gOf=k=>catOf(S.items[k]),inSel=k=>!sel.size||sel.has(gOf(k)),V=S.rm==='v';
  const ks=Object.keys(S.items).sort(natural).filter(inSel),G={};let T={n:ks.length,op:0,inV:0,outV:0,adjV:0,clV:0,inQ:0,outQ:0};
  ks.forEach(k=>{const x=o[k],g=gOf(k),a=G[g]||(G[g]={n:0,op:0,in:0,out:0,adj:0,cl:0,clV:0,outV:0,inV:0,items:[]});
   a.n++;a.op+=x.op;a.in+=x.in;a.out+=x.out;a.adj+=x.adj;a.cl+=x.cl;a.clV+=x.cl*P(k);a.outV+=x.out*P(k);a.inV+=x.in*P(k);a.items.push(k);
@@ -1435,7 +1456,7 @@ function invRep(){
   const m=byM[t.machine]||(byM[t.machine]={v:0});m.v+=w;if(!md){const d=byD['(không gắn model)']||(byD['(không gắn model)']={v:0});d.v+=w}});
  const top=(O,n,f)=>Object.entries(O).sort((a,b)=>b[1].v-a[1].v).slice(0,n).map(([k,x])=>f(k,x));
  // dao: phiếu thay dao đã xuất trong kỳ
- const daoOn=!sel.size||sel.has('Dao cụ')||sel.has('Tool gia công');let dao='';
+ const daoOn=true;let dao='';
  if(daoOn){const st={},rs={};let nT=0;
   const ev=[];S.reqs.filter(r=>r.src==='TC'&&r.status==='DONE'&&(r.doneAt||r.at)>=R.a&&(r.doneAt||r.at)<R.b).forEach(r=>(r.given||r.lines||[]).forEach(l=>ev.push({code:l.code,qty:l.qty||1,slot:l.slot,model:r.model,reason:r.reason,run:r.run})));
   S.tx.filter(t=>t.type==='OUT'&&t.purpose==='Thay dao'&&!t.reqId&&t.at>=R.a&&t.at<R.b).forEach(t=>ev.push({code:t.code,qty:t.qty,slot:t.slot,model:t.model,reason:t.reason,run:t.run}));
@@ -1444,30 +1465,29 @@ function invRep(){
     const mo=(S.cfg.models||[]).find(m=>m.name===l.model),tl=mo&&(mo.tools||[]).find(t=>String(t.ic||t.code).trim().replace(/\s+/g,'_')===l.code||(l.slot&&t.code===l.slot));if(tl&&+tl.life>0)a.std=+tl.life;
     const rsn=String(l.reason||'(không ghi)').trim()||'(không ghi)';rs[rsn]=(rs[rsn]||0)+l.qty});
   const lines=Object.entries(st).sort((a,b)=>b[1].n-a[1].n);
-  dao=`<h2>Dao: thay dao &amp; tuổi thọ</h2><div class="card"><div class="mute">${nT} dao thay trong kỳ (phiếu thay dao và xuất trực tiếp).</div>
+  dao=`<h3 style="margin:12px 0 6px;font-size:14px">Thay dao &amp; tuổi thọ</h3><div class="card"><div class="mute">${nT} dao thay trong kỳ (phiếu thay dao và xuất trực tiếp).</div>
   <b>Lý do thay</b>${repH(Object.entries(rs).sort((a,b)=>b[1]-a[1]).map(([k,v])=>({l:esc(k),v})),x=>x+' cái','#e67e22')}</div>
   <div class="card scroll" style="padding:4px 8px;margin-top:8px"><table><tr><th>Mã / tên</th><th class="n">Lần thay</th><th class="n">Đã chạy TB</th><th class="n">Chuẩn</th><th class="n">% chuẩn</th></tr>${lines.map(([c,a])=>{const avg=a.rn?a.run/a.rn:null,pc=avg!=null&&a.std?avg/a.std*100:null;return`<tr data-a="kitem" data-k="${esc(c)}"><td><b>${esc(c)}</b> ${esc(itemName(c))}</td><td class="n">${a.n}</td><td class="n">${avg!=null?Math.round(avg):'–'}</td><td class="n">${a.std||'–'}</td><td class="n" style="${pc!=null&&pc<70?'color:#c0392b;font-weight:600':''}">${pc!=null?Math.round(pc)+'%':'–'}</td></tr>`}).join('')||'<tr><td colspan="5" class="mute">Chưa có phiếu thay dao trong kỳ.</td></tr>'}</table></div>
   <p class="mute">Đã chạy TB = số pcs người thay dao ghi lúc dừng máy; Chuẩn lấy từ Model_Dao theo model đang chạy. Dưới 70% chuẩn tô đỏ (dao hỏng sớm hoặc ghi sai).</p>`}
  // chi tiết từng nhóm
  const gBlock=Object.entries(G).sort((a,b)=>b[1].clV-a[1].clV).map(([g,a])=>`<h2>${esc(g)}</h2><div class="kpis"><div class="kpi"><div class="kl">Tồn cuối</div><div class="kpv">${a.cl}</div><div class="ks">${a.n} mã · ${money(a.clV)} đ</div></div><div class="kpi"><div class="kl">Nhập</div><div class="kpv">${a.in}</div><div class="ks">${money(a.inV)} đ</div></div><div class="kpi"><div class="kl">Xuất</div><div class="kpv">${a.out}</div><div class="ks">${money(a.outV)} đ</div></div></div>
-  <div class="card scroll" style="padding:4px 8px"><table><tr><th>Mã / tên</th><th class="n">Đầu</th><th class="n">Nhập</th><th class="n">Xuất</th><th class="n">Cuối</th><th class="n">Min</th><th class="n">Giá trị</th></tr>${a.items.map(k=>`<tr data-a="kitem" data-k="${esc(k)}"><td><b>${esc(k)}</b> ${esc(itemName(k))}</td><td class="n">${o[k].op}</td><td class="n">${o[k].in}</td><td class="n">${o[k].out}</td><td class="n" style="${o[k].cl<=0?'color:#c0392b;font-weight:600':''}">${o[k].cl}</td><td class="n">${+S.items[k].min||''}</td><td class="n">${money(o[k].cl*P(k))}</td></tr>`).join('')}</table></div>`).join('');
+  <div class="card scroll" style="padding:4px 8px"><table><tr><th>Mã / tên</th><th class="n">Đầu</th><th class="n">Nhập</th><th class="n">Xuất</th><th class="n">Cuối</th><th class="n">Min</th><th class="n">Giá trị</th></tr>${a.items.map(k=>`<tr data-a="kitem" data-k="${esc(k)}"><td><b>${esc(k)}</b> ${esc(itemName(k))}</td><td class="n">${o[k].op}</td><td class="n">${o[k].in}</td><td class="n">${o[k].out}</td><td class="n" style="${o[k].cl<=0?'color:#c0392b;font-weight:600':''}">${o[k].cl}</td><td class="n">${+S.items[k].min||''}</td><td class="n">${money(o[k].cl*P(k))}</td></tr>`).join('')}</table></div>${g==='Tool'?dao:''}`).join('');
  const seg=(a,items,cur)=>`<div class="seg">${items.map(([k,n])=>`<button data-a="${a}" data-k="${esc(k)}" class="${cur===k?'on':''}">${n}</button>`).join('')}</div>`;
  const pill=(k,n,on)=>`<button class="pill ${on?'on':''}" data-a="rs" data-k="${esc(k)}">${n}</button>`;
  const dm=x=>x.slice(8)+'/'+x.slice(5,7)+'/'+x.slice(0,4),pl=R.f.slice(0,7)===R.e.slice(0,7)&&R.f.slice(8)==='01'&&R.e===fmtDate(new Date(+R.e.slice(0,4),+R.e.slice(5,7),0))?R.f.slice(5,7)+'/'+R.f.slice(0,4):dm(R.f)+' – '+dm(R.e);
- return`<div class="rtitle"><div><div class="rt1">BÁO CÁO VẬT TƯ</div><div class="rt2">${pl} · ${sel.size?[...sel].map(esc).join(', '):'Tất cả hạng mục'}</div></div><button class="ibtn noprint" data-a="rprint" title="In / PDF">🖨</button></div>
- <div class="fp noprint"><div class="fl">Chọn hạng mục</div><div class="pills">${pill('','Tất cả',!sel.size)}${REP_G().map(g=>pill(g,esc(g),sel.has(g))).join('')}</div>
- <div class="fl">Kỳ báo cáo</div>${seg('rp',[['t','Hôm nay'],['7','7 ngày'],['m','Tháng này'],['l','Tháng trước'],['q','Quý này'],['y','Năm nay'],['all','Tất cả']],S.rp)}
- <div class="fgrid"><div><div class="fl">Hiển thị</div>${seg('rm',[['q','Số lượng'],['v','Giá trị']],S.rm)}</div><div><div class="fl">Xem theo</div>${seg('rgr',[['d','Ngày'],['w','Tuần'],['m','Tháng'],['y','Năm']],S.rgr)}</div></div></div>
+ const fo=S.rfo!==false;
+ return`<div class="rep"><div class="rtitle"><div style="min-width:0"><div class="rt1">BÁO CÁO VẬT TƯ</div><div class="rt2">${pl} · ${sel.size?[...sel].map(esc).join(', '):'Tất cả hạng mục'}</div></div><div class="rtb noprint"><button class="ibtn" data-a="rfo" title="Bộ lọc">${fo?'▴':'☰'}</button><button class="ibtn" data-a="rprint" title="In / PDF">🖨</button></div></div>
+ ${fo?`<div class="fp noprint"><div class="rowx"><div class="pills">${pill('','Tất cả',!sel.size)}${REP_G().map(g=>pill(g,esc(g),sel.has(g))).join('')}</div></div>
+ <div class="rowx"><select id="rpsel" class="sel">${[['t','Hôm nay'],['7','7 ngày'],['m','Tháng này'],['l','Tháng trước'],['q','Quý này'],['y','Năm nay'],['all','Tất cả']].map(([k,n])=>`<option value="${k}" ${S.rp===k?'selected':''}>${n}</option>`).join('')}</select>${seg('rm',[['q','Số lượng'],['v','Giá trị']],S.rm).replace('class="seg"','class="seg s1"')}<select id="rgrsel" class="sel">${[['d','Theo ngày'],['w','Theo tuần'],['m','Theo tháng'],['y','Theo năm']].map(([k,n])=>`<option value="${k}" ${S.rgr===k?'selected':''}>${n}</option>`).join('')}</select></div></div>`:''}
  <div class="kpis4"><div class="kpi big"><div class="kl">Giá trị tồn cuối kỳ</div><div class="kpv">${money(T.clV)}</div><div class="ks">${T.n} mã · đầu kỳ ${money(T.op)}</div></div><div class="kpi big"><div class="kl">Nhập trong kỳ</div><div class="kpv">${money(T.inV)}</div><div class="ks">${T.inQ} cái</div></div><div class="kpi big"><div class="kl">Xuất trong kỳ</div><div class="kpv">${money(T.outV)}</div><div class="ks">${T.outQ} cái</div></div><div class="kpi big"><div class="kl">Điều chỉnh (kiểm kê)</div><div class="kpv">${T.adjV>0?'+':''}${money(T.adjV)}</div><div class="ks">giá trị ròng</div></div></div>
  <h2>Nhập – xuất theo ${GN[gr]} (${V?'giá trị':'số lượng'})</h2><div class="card">${repBars(lab,[{n:'Nhập',c:'#2e9e5b',v:sIn},{n:'Xuất',c:'#e67e22',v:sOut}],fm)}</div>
  <h2>Xuất nhiều nhất (top 10)</h2><div class="card">${repH(top(byI,10,(k,x)=>({k,l:'<b>'+esc(k)+'</b> '+esc(itemName(k)),v:x.v})),fm)}</div>
  <h2>Xuất theo mục đích</h2><div class="card">${repH(top(byP,10,(k,x)=>({l:'<b>'+esc(k)+'</b>',v:x.v})),fm,'#db2777')}</div>
  <h2>Tiêu hao theo máy (top 10)</h2><div class="card">${repH(top(byM,10,(k,x)=>({l:'<b>'+esc(dispName(k))+'</b>',v:x.v})),fm,'#7c3aed')}</div>
  <h2>Tiêu hao theo model</h2><div class="card">${repH(top(byD,10,(k,x)=>({l:'<b>'+esc(k)+'</b>',v:x.v})),fm,'#0891b2')}<p class="mute">Model lấy từ phiếu thay dao hoặc từ ô Model khi xuất trực tiếp; xuất cho máy mà không có model vào "(không gắn model)". Chi phí xuất có ghi máy: ${money(uV)} đ.</p></div>
- ${dao}
  <h2>Cảnh báo tồn (cuối kỳ)</h2><div class="card"><b style="color:var(--stop,#c0392b)">Hết hàng (${hết.length})</b>${lst(hết,row)}<div style="height:8px"></div><b style="color:var(--warn,#b7791f)">Dưới tồn tối thiểu (${thấp.length})</b>${lst(thấp,row)}<div style="height:8px"></div><b>Không nhập/xuất trong kỳ (${đứng.length})</b>${lst(đứng,row)}</div>
  ${gBlock||'<p class="mute">Chưa có vật tư trong các nhóm đã chọn.</p>'}
- <p class="mute">Số lượng cộng theo cái; giá trị = số lượng × đơn giá trong danh mục. Bấm vào một mã để xem chi tiết.</p>`}
+ <p class="mute">Số lượng cộng theo cái; giá trị = số lượng × đơn giá trong danh mục. Bấm vào một mã để xem chi tiết.</p></div>`}
 function invUse(){
  const since=S.kp?Date.now()-S.kp*864e5:0,use=S.tx.filter(t=>t.type==='OUT'&&t.machine&&t.at>=since),byM={},byI={};let tot=0;
  use.forEach(t=>{const v=t.qty*(t.price||+S.items[t.code]?.price||0);tot+=v;const m=byM[t.machine||'?']||(byM[t.machine||'?']={n:0,v:0});m.n+=t.qty;m.v+=v;const i=byI[t.code]||(byI[t.code]={n:0,v:0});i.n+=t.qty;i.v+=v});
@@ -1525,9 +1545,9 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-a]')
   if(a==='rgr'){S.rgr=t.dataset.k;rr();return}
   if(a==='rg'){S.rg=S.rg===t.dataset.k?'':t.dataset.k;rr();return}
   if(a==='kitem'){itemModal(t.dataset.k);return}
-  if(a==='rp'){const k=t.dataset.k,n=new Date(),y=n.getFullYear(),m=n.getMonth();S.rp=k;
-   if(k==='t'){S.rf=S.rt=todayStr()}else if(k==='7'){S.rf=addDays(todayStr(),-6);S.rt=todayStr()}else if(k==='m'){S.rf=fmtDate(new Date(y,m,1));S.rt=todayStr()}else if(k==='l'){S.rf=fmtDate(new Date(y,m-1,1));S.rt=fmtDate(new Date(y,m,0))}else if(k==='q'){S.rf=fmtDate(new Date(y,Math.floor(m/3)*3,1));S.rt=todayStr()}else if(k==='y'){S.rf=fmtDate(new Date(y,0,1));S.rt=todayStr()}else{S.rf='2000-01-01';S.rt=todayStr()}rr();return}
+  if(a==='rp'){repPeriod(t.dataset.k);rr();return}
   if(a==='rprint'){window.print();return}
+  if(a==='rfo'){S.rfo=S.rfo===false;store('mct_rfo',S.rfo===false?'0':'1');rr();return}
   if(a==='item'){itemModal(t.dataset.c);return}
   if(a==='kcsv'){const x=kCsv();try{await navigator.clipboard.writeText(x);toast('Đã copy, dán vào Excel.')}catch(_){$('#kcsvout').innerHTML=`<textarea readonly>${esc(x)}</textarea>`}return}
   if(!needWho())return;
@@ -1552,7 +1572,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-a]')
     t.disabled=true;let n=0;for(const p of rows){await doIn(p[0],+p[1],p[2]||'');n++}$('#ib').value='';toast('Đã nhập '+n+' dòng.')}catch(x){er.textContent=x.message}t.disabled=false;return}
  }catch(err){toast('Lỗi: '+(err.message||err.code||err))}});
 
-const KHO_A=['rs','rm','rgr','rprint','rp','rg','kitem','directout','tplapply','mcapply','mcdl','hc','hscan','qreq','qin','iscan','kho','kg','kh','kp','item','newreq','givereq','rejreq','kcsv','doin','doinbulk','savecat','gdetail','gf','gnew','gimport','gscan','greq','gk','gdo'];
+const KHO_A=['rs','rm','rgr','rprint','rfo','rp','rg','kitem','directout','tplapply','mcapply','mcdl','hc','hscan','qreq','qin','iscan','kho','kg','kh','kp','item','newreq','givereq','rejreq','kcsv','doin','doinbulk','savecat','gdetail','gf','gnew','gimport','gscan','greq','gk','gdo'];
 /* ---------- CẬP NHẬT DANH MỤC MÁY / PHỤ TRÁCH / MODEL ---------- */
 function mcCard(){
  return`<div class="card" style="margin-top:10px"><h3>Cập nhật danh mục máy, người phụ trách, model</h3><p class="mute">Dùng khi đổi người phụ trách (2 tuần/lần), đổi nhóm máy hoặc thêm model. Bấm <b>Tải file hiện tại</b> để lấy file Excel đang dùng, sửa rồi tải lên. Có 2 sheet: DM_May (loại máy, nhóm kỹ thuật và nhóm sản lượng theo ca ngày/ca đêm, OP1, sản phẩm; tên nhóm cũng là người phụ trách) và Model_Dao (dao theo model). Sheet nào không có thì bỏ qua. Máy không có trong file được giữ nguyên, không bị xoá.</p>
@@ -1644,8 +1664,8 @@ const IO_DL={
  grp(){const rows=ioLines('cg').map(l=>{let p=l.split('|').map(x=>x.trim());if(p.length===3)p=['SL',...p];return[p[0]||'',p[1]||'',p[2]||'',p[3]||'']});
   ioSave([['Nhom_PhuTrach',[['Bộ phận (SL/KT)','Tên nhóm','Người phụ trách','Máy (cách nhau dấu phẩy)'],...rows],[14,28,24,70]],ioGuide(['Mỗi dòng một nhóm. Bộ phận: SL = nhóm sản lượng, KT = nhóm kỹ thuật.','Máy: mã máy cách nhau dấu phẩy, ví dụ MC-033, MC-034. Mã máy chỉ gồm chữ, số, - và _.','Điền xong chọn Tải lên ở mục Nhóm phụ trách, kiểm tra rồi bấm Lưu cài đặt.'])],'MCT_NhomPhuTrach')},
  mod(){const rows=[];ioLines('cm').forEach(l=>{const p=l.split('|').map(x=>x.trim()),tl=(p[1]||'').split(',').map(x=>x.trim()).filter(Boolean);
-   if(!tl.length)rows.push([p[0]||'','','','',p[3]||'']);tl.forEach(t=>{const q=t.split(':').map(x=>x.trim());rows.push([p[0]||'',q[0]||'',q[1]||itemName(q[0]),q[2]===undefined?'':(isNaN(+q[2])?q[2]:+q[2]),p[3]||''])})});
-  ioSave([['Model_Dao',[['Mã hàng (model)','Code','Part name','Tuổi thọ chuẩn (pcs)','Tên hàng'],...rows],[30,22,40,20,34]],ioGuide(['Mỗi dòng một dao của một model: lặp lại mã hàng cho từng dao.','Tuổi thọ chuẩn là số lớn hơn 0. Tên hàng điền một lần ở dòng đầu của model cũng được.','Điền xong chọn Tải lên ở mục Model và dao, kiểm tra rồi bấm Lưu cài đặt.'])],'MCT_ModelDao')},
+   const mn=ml(p[0]||'')||p[0]||'';if(!tl.length)rows.push([mn,'','','']);tl.forEach(t=>{const q=t.split(':').map(x=>x.trim());rows.push([mn,q[0]||'',q[1]||itemName(q[0]),q[2]===undefined?'':(isNaN(+q[2])?q[2]:+q[2])])})});
+  ioSave([['Model_Dao',[['ITEM NM','Code','Part name','Tuổi thọ chuẩn (pcs)'],...rows],[34,22,40,20]],ioGuide(['Mỗi dòng một dao của một model: lặp lại ITEM NM cho từng dao.','Tuổi thọ chuẩn là số lớn hơn 0. Cột ITEM NM lấy theo tên hàng trong file MES.','Điền xong chọn Tải lên ở mục Model và dao, kiểm tra rồi bấm Lưu cài đặt.'])],'MCT_ModelDao')},
  mch(){const rows=ioLines('cmm').map(l=>{const p=l.split(/\s*\|\s*|\t/).map(x=>x.trim());return[p[0]||'',p[1]||'',p[2]||'',p[3]||'',p[4]||'',p[5]||'',p[6]||'',p.slice(7).join('; ')]});
   ioSave([['DM_May',[['Mã máy','Loại máy',...GCOL.map(x=>x[1]),'OP1 (x)'],...rows],[14,12,22,22,22,22,9]],ioGuide(['Mỗi dòng một máy. Tên nhóm cũng là tên người phụ trách.','OP1: ghi x nếu máy chạy OP1 (không nhập sản lượng).','Điền xong chọn Tải lên ở mục Danh mục máy, kiểm tra rồi bấm Lưu cài đặt.'])],'MCT_DanhMucMay')},
  mem(){const rows=[];memKeys().forEach(g=>{const ids=S.cfg.members?.[g.dept+'|'+g.name]||[];if(!ids.length)rows.push([g.dept,g.name,'']);ids.forEach(id=>rows.push([g.dept,g.name,id]))});
@@ -1669,7 +1689,8 @@ const IO_UP={
  grp(wb,out){const L=[],er=[];ioRows(wb,'Nhom_PhuTrach','bộ phận').forEach(({r,n})=>{const d=deptOf(r[0]);if(!d)return er.push('Dòng '+n+': bộ phận phải là SL hoặc KT');const nm=ioT(r[1]);if(!nm)return er.push('Dòng '+n+': thiếu tên nhóm');
    const ms=String(r[3]==null?'':r[3]).split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean),bad=ms.find(x=>!/^[A-Za-z0-9_\-]+$/.test(x));if(bad)return er.push('Dòng '+n+': mã máy chỉ gồm chữ, số, - _ ('+bad+')');
    L.push([d,nm,ioT(r[2]),ms.join(',')].join(' | '))});ioFill(out,'cg',L,er,'nhóm')},
- mod(wb,out){const M={},ord=[],er=[];ioRows(wb,'Model_Dao','mã hàng').forEach(({r,n})=>{const nm=ioT(r[0]);if(!nm)return er.push('Dòng '+n+': thiếu mã hàng');const o=M[nm]||(M[nm]={title:'',tools:[]});if(!ord.includes(nm))ord.push(nm);if(!o.title)o.title=ioT(r[4]).slice(0,80);
+ mod(wb,out){const M={},ord=[],er=[];const nz=x=>String(x||'').toLowerCase().replace(/\s+/g,' ').trim(),byT={};(S.cfg.models||[]).forEach(m=>{byT[nz(m.title)]=m.name;byT[nz(m.name)]=m.name});
+ ioRows(wb,'Model_Dao','item nm').forEach(({r,n})=>{const rw=ioT(r[0]);if(!rw)return er.push('Dòng '+n+': thiếu ITEM NM');const nm=byT[nz(rw)]||rw;const o=M[nm]||(M[nm]={title:(S.cfg.models||[]).find(m=>m.name===nm)?.title||'',tools:[]});if(!ord.includes(nm))ord.push(nm);
    const c=ioC(r[1]).replace(/\s+/g,'_');if(!c)return;const life=+r[3];if(!(life>0))return er.push('Dòng '+n+': tuổi thọ chuẩn của '+c+' phải là số > 0');if(o.tools.some(t=>t.c===c))return er.push('Dòng '+n+': Code '+c+' bị trùng trong model '+nm);o.tools.push({c,n:ioC(r[2])||itemName(c),l:life})});
   ioFill(out,'cm',ord.map(nm=>nm+' | '+M[nm].tools.map(t=>t.c+':'+t.n+':'+t.l).join(', ')+' | 0 máy | '+M[nm].title),er,'model')},
  mch(wb,out){const L=[],er=[],seen=new Set();ioRows(wb,'DM_May','mã máy').forEach(({r,n})=>{const c=ioT(r[0]);if(!c)return;if(!/^[A-Za-z0-9_\-]+$/.test(c))return er.push('Dòng '+n+': mã máy chỉ gồm chữ, số, - _ ('+c+')');if(seen.has(c))return er.push('Dòng '+n+': mã máy trùng '+c);seen.add(c);
@@ -1875,13 +1896,13 @@ function render(){
 
 /* ---------- giao diện sáng/tối + ngôn ngữ Việt/Hàn ---------- */
 const KO_E={'Sản lượng':'생산량','Kỹ thuật':'기술','Báo cáo':'보고서','Báo cáo vật tư':'자재 보고서','Kho':'창고','Cài đặt':'설정','Chính':'홈','Tổng quan':'개요','Tồn':'재고','Tiêu hao':'소모','Lịch sử':'이력','Danh mục':'목록','Xuất':'출고','Nhập':'입고','Yêu cầu':'요청','Đo/kiểm':'계측',
- 'Tất cả':'전체','Tháng này':'이번 달','Tháng trước':'지난달','30 ngày':'30일','Hôm nay':'오늘','7 ngày':'7일','Quý này':'이번 분기','Năm nay':'올해','Số lượng':'수량','Giá trị':'금액','Ngày':'일','Tuần':'주','Tháng':'월','Năm':'연',
- 'Tool gia công':'가공 공구','Dao cụ':'절삭공구','Holder / Collet':'홀더 / 콜릿','Vật tư phụ tùng':'부품 자재','Dầu tưới nguội':'절삭유','Vật tư tiêu hao':'소모품','VPP':'사무용품','Khác':'기타',
+ 'Tất cả':'전체','Tháng này':'이번 달','Tháng trước':'지난달','30 ngày':'30일','Hôm nay':'오늘','7 ngày':'7일','Quý này':'이번 분기','Năm nay':'올해','Quý':'분기','Năm':'연','Số lượng':'수량','Giá trị':'금액','Ngày':'일','Tuần':'주','Tháng':'월','Năm':'연',
+ 'Tool gia công':'가공 공구','Tool':'공구','Dầu':'오일','Linh kiện dự phòng':'예비 부품','Dao cụ':'절삭공구','Holder / Collet':'홀더 / 콜릿','Vật tư phụ tùng':'부품 자재','Dầu tưới nguội':'절삭유','Vật tư tiêu hao':'소모품','VPP':'사무용품','Khác':'기타',
  'Huỷ':'취소','Lưu':'저장','Đóng':'닫기','Xác nhận':'확인','Gửi':'전송','Mở':'열기','Ghi chú':'비고','Người nhận':'수령자','Mục đích':'용도','Máy':'기계','Model':'모델','Thay dao':'공구 교체','Làm JIG':'JIG 제작','RW':'RW','XUẤT KHO':'출고','Thủ kho':'창고 담당',
  'Đầu':'기초','Cuối':'기말','ĐC':'조정','Min':'최소','Mã / tên':'코드 / 명칭','Lần thay':'교체 횟수','Chuẩn':'기준','% chuẩn':'기준 대비 %','Đã chạy TB':'평균 가동','Chọn hạng mục':'항목 선택','Kỳ báo cáo':'보고 기간','Hiển thị':'표시','Xem theo':'보기 단위','Ca hiện tại':'현재 근무','Cài đặt chung':'일반 설정',
  'Tên người thao tác':'작업자 이름','Chạy':'가동','Dừng':'정지','Dừng máy':'기계 정지','Chạy máy':'기계 가동','Tải xuống':'다운로드','Tải lên':'업로드','Tìm':'검색','Lọc':'필터','Mã':'코드','Tên':'명칭','Nhóm':'그룹','Tổng':'합계','Giá':'단가','Đơn giá':'단가'};
 const KO_P={'BÁO CÁO VẬT TƯ':'자재 보고서','Tất cả hạng mục':'전체 항목','Giá trị tồn cuối kỳ':'기말 재고 금액','Nhập trong kỳ':'기간 입고','Xuất trong kỳ':'기간 출고','Điều chỉnh (kiểm kê)':'조정 (재고조사)','giá trị ròng':'순 금액','đầu kỳ':'기초','Nhập – xuất theo ngày':'입고·출고 – 일별','Nhập – xuất theo tuần':'입고·출고 – 주별','Nhập – xuất theo tháng':'입고·출고 – 월별','Nhập – xuất theo năm':'입고·출고 – 연별','(số lượng)':'(수량)','(giá trị)':'(금액)',
- 'Xuất nhiều nhất (top 10)':'출고 상위 10','Xuất theo mục đích':'용도별 출고','Tiêu hao theo máy (top 10)':'기계별 소모 (상위 10)','Tiêu hao theo model':'모델별 소모','Cảnh báo tồn (cuối kỳ)':'재고 경고 (기말)','Hết hàng':'재고 없음','Dưới tồn tối thiểu':'최소재고 미만','Không nhập/xuất trong kỳ':'기간 내 입출고 없음','Lý do thay':'교체 사유','Dao: thay dao & tuổi thọ':'공구: 교체 및 수명',
+ 'Xuất nhiều nhất (top 10)':'출고 상위 10','Xuất theo mục đích':'용도별 출고','Tiêu hao theo máy (top 10)':'기계별 소모 (상위 10)','Tiêu hao theo model':'모델별 소모','Cảnh báo tồn (cuối kỳ)':'재고 경고 (기말)','Hết hàng':'재고 없음','Dưới tồn tối thiểu':'최소재고 미만','Không nhập/xuất trong kỳ':'기간 내 입출고 없음','Lý do thay':'교체 사유','Thay dao & tuổi thọ':'공구 교체 및 수명',
  'Chưa có dữ liệu trong kỳ.':'기간 내 데이터가 없습니다.','Chưa có vật tư trong các nhóm đã chọn.':'선택한 그룹에 자재가 없습니다.','Bấm vào một mã để xem chi tiết.':'코드를 누르면 상세 정보를 볼 수 있습니다.','Đang tải kho…':'창고 로딩 중…','Đang tải…':'로딩 중…','Đang tải dữ liệu…':'데이터 로딩 중…','Cao nhất:':'최고:',
  'CHẾ ĐỘ THỬ: dữ liệu chỉ lưu trong trình duyệt này, không chia sẻ cho người khác.':'테스트 모드: 데이터가 이 브라우저에만 저장되며 공유되지 않습니다.','Ca ngày 08–20':'주간 08–20','Ca đêm 20–08':'야간 20–08','Ca ngày':'주간','Ca đêm':'야간',
  'Tồn cuối':'기말 재고','Không có.':'없음.','Xuất kho trực tiếp':'직접 출고','Quét mã hoặc gõ mã vật tư':'자재 코드 스캔 또는 입력','Chọn mục đích.':'용도를 선택하세요.','Số lượng mỗi dòng phải là số nguyên > 0.':'각 줄의 수량은 0보다 큰 정수여야 합니다.','Nhập người nhận.':'수령자를 입력하세요.','Chọn model.':'모델을 선택하세요.','Chọn máy.':'기계를 선택하세요.','Lý do thay dao':'공구 교체 사유','Hết Tool Life':'공구 수명 종료','Gãy dao':'공구 파손','NG kích thước':'치수 NG','NG ngoại quan':'외관 NG','Setting mới':'신규 세팅','Xuất mới':'신규 출고',
