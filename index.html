@@ -1281,6 +1281,7 @@ function reqModal(preset){
   $('#mok').disabled=true;const id='r'+Date.now().toString(36)+uid();stopCam();
   await db.doc('inv_req/'+id).set({id,at:Date.now(),by:who(),byId:myId||null,machine:m,note:($('#rn').value||'').trim(),lines,status:'PEND'});closeModal();toast('Đã gửi yêu cầu cho máy '+dispName(m)+'.')}}
 const PURPOSES=['Thay dao','RW','Làm JIG','Khác'];
+function ktReceivers(){const o=[];(S.cfg.groups||[]).filter(g=>g.dept==='KT').forEach(g=>[g.manager,g.name].forEach(n=>{n=String(n||'').trim();if(n&&!o.includes(n))o.push(n)}));return o}
 function recentReceivers(n){const o=[];S.tx.forEach(t=>{if(t.type==='OUT'&&t.to&&!o.includes(t.to))o.push(t.to)});return o.slice(0,n)}
 function directOutModal(){
  if(kkBlock())return;
@@ -1293,6 +1294,7 @@ function directOutModal(){
  <label class="fld" style="margin-top:8px">Quét mã hoặc gõ mã vật tư<div class="row" style="margin:4px 0 0"><input id="dsc" list="dlI" autocomplete="off" placeholder="Quét bằng máy quét rồi Enter" style="flex:1;min-width:0"><button type="button" class="btn" id="dcam">📷</button></div></label>${camBox}
  <div id="dls" style="margin-top:6px"></div>
  <label class="fld">Người nhận<input id="dto" autocomplete="off" maxlength="40" placeholder="Tên người nhận"></label>
+ ${ktReceivers().length?`<div class="mute">Kỹ thuật</div><div class="qc">${ktReceivers().map(n=>`<button type="button" class="chip" data-to="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''}
  <div class="qc">${recentReceivers(5).map(n=>`<button type="button" class="chip" data-to="${esc(n)}">${esc(n)}</button>`).join('')}</div>
  <label class="fld"><span id="dnl">Ghi chú</span><input id="dn" maxlength="80"></label><div class="err" id="er"></div>
  <div class="row"><button class="btn" id="mc">Huỷ</button><button class="btn primary big" id="mok">XUẤT KHO</button></div>`);
@@ -1301,7 +1303,7 @@ function directOutModal(){
  const line=(code,qty,slot)=>{const id='dq'+(++stepN);const d=document.createElement('div');d.className='dl card';d.style.cssText='padding:8px;margin-top:6px';d.dataset.code=code;
   const st=invCalc()[code]?.stock;
   d.innerHTML=`<div class="row" style="margin:0"><div style="flex:1;min-width:0"><b>${esc(code)}</b> ${esc(S.items[code]?.name||'')}<div class="mute">Tồn ${st} ${esc(S.items[code]?.unit||'')}</div></div><button type="button" class="btn sm dx">✕</button></div>${stepper(id,qty||1,'dq',[1,2,5,10])}
-  <div class="dxl" ${isTC()?'':'hidden'}><div class="row tight" style="margin-top:6px"><select class="dsl" style="flex:1;min-width:0">${slotOpts($('#dmo').value)}</select><select class="drs" style="flex:1;min-width:0"><option value="">Lý do thay</option>${TC_REASONS.map(r=>`<option>${esc(r)}</option>`).join('')}</select></div>
+  <div class="dxl" ${isTC()?'':'hidden'}><div class="row tight" style="margin-top:6px"><select class="dsl" style="flex:1;min-width:0">${slotOpts($('#dmo').value)}</select></div><input type="hidden" class="drs"><div class="mute" style="margin-top:6px">Lý do thay</div><div class="qc">${TC_REASONS.map(r=>`<button type="button" class="chip" data-dr="${esc(r)}">${esc(r)}</button>`).join('')}</div>
   <div class="row tight" style="margin-top:6px"><input class="drn" type="number" min="0" inputmode="numeric" placeholder="Đã chạy (pcs)" style="flex:1;min-width:0"><select class="dbk" style="flex:1;min-width:0"><option value="">Dao cũ trả về</option><option value="OK">Trả OK</option><option value="NG">Trả NG</option></select></div></div>`;
   if(slot)d.querySelector('.dsl').value=slot;
   $('#dls').appendChild(d);return d};
@@ -1328,7 +1330,7 @@ function directOutModal(){
  sc.addEventListener('change',()=>{const v=sc.value.trim();if(v&&resolveItem(v)&&addCode(v))sc.value=''});
  $('#dcam').onclick=()=>startCam(val=>{addCode(val)},$('#sm'));
  $('#dm').addEventListener('change',onMachine);$('#dmo').addEventListener('change',()=>{$('#dmh').textContent='';showTools()});
- mbox.onclick=e=>{const t=e.target.closest('[data-to]'),p=e.target.closest('[data-pu]'),x=e.target.closest('.dx'),tb=e.target.closest('[data-tool]');
+ mbox.onclick=e=>{const dr=e.target.closest('[data-dr]');if(dr){const w=dr.closest('.dl'),h=w.querySelector('.drs'),off=h.value===dr.dataset.dr;h.value=off?'':dr.dataset.dr;w.querySelectorAll('[data-dr]').forEach(c=>c.classList.toggle('on',!off&&c===dr));return}const t=e.target.closest('[data-to]'),p=e.target.closest('[data-pu]'),x=e.target.closest('.dx'),tb=e.target.closest('[data-tool]');
   if(t)$('#dto').value=t.dataset.to;
   else if(p){purpose=p.dataset.pu;document.querySelectorAll('#dpu .chip').forEach(c=>c.classList.toggle('on',c===p));applyPurpose()}
   else if(tb){const tl=toolsOf($('#dmo').value).find(y=>y.code===tb.dataset.tool),k=tl&&resolveItem(nrm(tl.ic||tl.code));if(!k){$('#er').textContent='Dao '+tb.dataset.tool+' chưa có Code trong danh mục (điền Code ở Model_Dao rồi đồng bộ).';return}$('#er').textContent='';addCode(k)}
