@@ -189,7 +189,8 @@ details.kd>summary::-webkit-details-marker{display:none}details.kd[open]>summary
 <main id="view"><p class="mute">Đang tải…</p></main>
 <div id="modal"><div id="mbox"></div></div>
 
-<script>window.MCT_API='https://script.google.com/macros/s/AKfycbxYx-k_21uix6zZPy-gmdNRodOUNYvNSuBsyvTuc1ALmlWnviqfzMe1ckdJImNWQcdwgQ/exec';</script><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>window.MCT_API='https://script.google.com/macros/s/AKfycbxYx-k_21uix6zZPy-gmdNRodOUNYvNSuBsyvTuc1ALmlWnviqfzMe1ckdJImNWQcdwgQ/exec';</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 const REASONS=[
  {code:'ST01',name:'Thay dao'},{code:'ST02',name:'Máy hỏng'},{code:'ST03',name:'Sửa kích thước'},
@@ -263,7 +264,7 @@ async function doStop(m,p){
  d.stops.push({id,reason:p.reason,start:now,end:null,note:p.note||'',tool:p.tool||null,model:S.state[m]?.model||'',by:who()});
  await ref.set(d);
  await db.doc('state/'+m).set({machine:m,status:'STOP',model:S.state[m]?.model||'',since:now,reason:p.reason,openStop:{date,id},by:who()});
- if(p.tool){try{await db.doc('inv_req/tc_'+id).set({id:'tc_'+id,at:now,by:who(),byId:myId||null,machine:m,src:'TC',stopId:id,status:'PEND',lines:[{code:p.tool.code,qty:1}],note:'Thay dao: '+(p.tool.reason||'')+(p.tool.qty!=null?' · đã chạy '+p.tool.qty+' pcs':'')+(S.state[m]?.model?' · '+S.state[m].model:'')});toast('Đã gửi yêu cầu dao '+p.tool.code+' cho thủ kho.')}catch(e){toast('Đã ghi dừng máy nhưng chưa gửi được yêu cầu cho thủ kho.')}}}
+ if(p.tool){try{await db.doc('inv_req/tc_'+id).set({id:'tc_'+id,at:now,by:who(),byId:myId||null,machine:m,src:'TC',stopId:id,status:'PEND',lines:[{code:p.tool.ic||p.tool.code,qty:1,slot:p.tool.code}],reason:p.tool.reason||'',run:p.tool.qty!=null?p.tool.qty:null,model:S.state[m]?.model||'',modelName:ml(S.state[m]?.model),stopNote:p.note||'',note:'Thay dao: '+(p.tool.reason||'')+(p.tool.qty!=null?' · đã chạy '+p.tool.qty+' pcs':'')+(S.state[m]?.model?' · '+ml(S.state[m].model):'')});toast('Đã gửi yêu cầu dao '+p.tool.code+' cho thủ kho.')}catch(e){toast('Đã ghi dừng máy nhưng chưa gửi được yêu cầu cho thủ kho.')}}}
 async function doRun(m,endTs,edited,note){
  const st=S.state[m],{ref,d}=await getLog(m,st.openStop.date),s=d.stops.find(x=>x.id===st.openStop.id);
  if(s){s.end=endTs;if(edited)s.edit={by:who(),at:Date.now(),note:note||''};await ref.set(d)}
@@ -312,7 +313,7 @@ function modelModal(m){
 
 function stopModal(m){
  const model=getModel(S.state[m]?.model),tools=model?.tools||[];let sel='';
- openModal(`<h3>${esc(m)} · Dừng máy <span class="mute">(${esc(S.state[m]?.model||'')})</span></h3>
+ openModal(`<h3>${esc(m)} · Dừng máy <span class="mute">(${esc(ml(S.state[m]?.model))})</span></h3>
  <div class="rgrid" id="rg">${REASONS.map(r=>`<button class="rb" data-r="${r.code}">${esc(r.name)}</button>`).join('')}</div>
  <div id="rf"></div><div class="err" id="er"></div>
  <div class="row"><button class="btn" id="mc">Hủy</button><button class="btn danger" id="mok" disabled>Bắt đầu dừng</button></div>${canWrite?'<button class="btn" id="gq" style="width:100%;margin-top:8px">📐 Yêu cầu lấy pin / dưỡng cho máy này</button>':''}`);
@@ -333,14 +334,14 @@ function stopModal(m){
   $('#rg').style.display='none';
   $('#rf').innerHTML=`<button class="btn" id="bk">← Lý do khác</button>
   <div class="fld" id="tlab">Chọn dao${model?' – model '+esc(model.name):' (model chưa có danh mục dao)'}</div>
-  <div class="rgrid" id="tg" style="margin-top:8px">${tools.map(t=>`<button class="rb tb" data-t="${esc(t.code)}"><b style="font-size:20px">${esc(t.code)}</b><br><span class="mute">${esc(t.name)}</span></button>`).join('')}</div>
+  <div class="rgrid" id="tg" style="margin-top:8px">${tools.map(t=>`<button class="rb tb" data-t="${esc(t.code)}"><b style="font-size:15px">${esc(t.code)}</b><br><span class="mute">${esc(t.name||itemName(t.code))}</span></button>`).join('')}</div>
   ${tools.length?'':'<input id="tl" placeholder="Mã dao">'}<div id="tf"></div>`;
   $('#bk').onclick=reset;
   if(!tools.length)toolForm();
   mbox.querySelectorAll('#tg .rb').forEach(b=>b.onclick=()=>{mbox._tool=b.dataset.t;
    const t=tools.find(x=>x.code===b.dataset.t);
    $('#tg').style.display='none';
-   $('#tlab').innerHTML=`Dao: <b>${esc(t.code)} – ${esc(t.name)}</b> (tiêu chuẩn ${t.life} pcs) <button class="btn" id="chg" style="min-height:32px;padding:2px 10px">Đổi dao</button>`;
+   $('#tlab').innerHTML=`Dao: <b>${esc(t.code)} – ${esc(t.name||itemName(t.code))}</b> (tiêu chuẩn ${t.life} pcs) <button class="btn" id="chg" style="min-height:32px;padding:2px 10px">Đổi dao</button>`;
    $('#chg').onclick=()=>{mbox._tool='';$('#tf').innerHTML='';$('#tg').style.display='grid';$('#tlab').textContent='Chọn dao'};
    toolForm()})};
  mbox.querySelectorAll('#rg .rb').forEach(b=>b.onclick=()=>{
@@ -359,7 +360,7 @@ function stopModal(m){
    if(!rs){er.textContent='Chọn lý do thay dao.';return}
    if(rs!==NEW_TOOL&&q===''){er.textContent='Nhập số lượng đã gia công.';return}
    const t=tools.find(x=>x.code===code);
-   tool={code,name:t?.name||'',std:t?.life||0,reason:rs,qty:rs===NEW_TOOL?null:+q}}
+   tool={code,name:t?.name||itemName(code)||'',ic:t?.ic||'',std:t?.life||0,reason:rs,qty:rs===NEW_TOOL?null:+q}}
   $('#mok').disabled=true;await doStop(m,{reason:sel,note:nt,tool});closeModal()}}
 
 function runModal(m){
@@ -400,9 +401,9 @@ function renderWork(){
  h+='<div class="tiles">'+ms.map(m=>{
   const st=S.state[m]||{status:'IDLE'};let stat=stOf(m);if(!KT&&stat==='IDLE'&&st.status==='RUN'&&ranIn(m))stat='RUN';const broke=stat==='STOP'&&st.reason==='ST02',cls=broke?'BROKE':stat;
   let info;
-  if(KT)info=esc(st.model||'')+'<br>'+(stat==='IDLE'?'Chưa chạy':(stat==='STOP'?esc(RN[st.reason]||'Dừng')+'<br>':'')+`<span data-since="${st.since}">${fmtDur((Date.now()-st.since)/60000)}</span>`);
+  if(KT)info=esc(ml(st.model))+'<br>'+(stat==='IDLE'?'Chưa chạy':(stat==='STOP'?esc(RN[st.reason]||'Dừng')+'<br>':'')+`<span data-since="${st.since}">${fmtDur((Date.now()-st.since)/60000)}</span>`);
   else if(stat==='IDLE')info='Chưa chạy';
-  else{const e=slotEntry(m,cs);info=esc(st.model||'')+'<br>'+(e?`✓ OK ${e.ok} · NG ${e.ng}`:'<b>Chưa nhập</b>')}
+  else{const e=slotEntry(m,cs);info=esc(ml(st.model))+'<br>'+(e?`✓ OK ${e.ok} · NG ${e.ng}`:'<b>Chưa nhập</b>')}
   if(!KT&&isOP1(m))return`<button class="tile IDLE" disabled style="opacity:.4;cursor:not-allowed"><span class="tn">${esc(dispName(m))}</span><span class="ti">OP1<br>không nhập</span></button>`;
   const on=KT&&S.selMode&&S.selected.has(m);
   return`<button id="pc-${esc(m)}" class="tile ${cls} ${on?'sel':''}" data-a="${KT?(S.selMode?'seltoggle':'tile'):'ptile'}" data-m="${esc(m)}">${KT&&S.selMode?`<span class="ck">${on?'✓':''}</span>`:''}<span class="tn">${esc(dispName(m))}</span><span class="ti">${info}</span></button>`}).join('')+'</div>';
@@ -412,7 +413,7 @@ function renderWork(){
 
 function prodModal(m){
  const i=curSlot(),o=slotEntry(m,i);
- openModal(`<h3>${esc(m)} · Time ${i+1} <span class="mute">${slotLabel(i)}</span> <span class="mute">${esc(S.state[m]?.model||'')}</span></h3>
+ openModal(`<h3>${esc(m)} · Time ${i+1} <span class="mute">${slotLabel(i)}</span> <span class="mute">${esc(ml(S.state[m]?.model))}</span></h3>
  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
   <label class="fld">OK (pcs)<input id="po" type="number" min="0" inputmode="numeric" value="${o?.ok??''}" style="font-size:28px;text-align:center"></label>
   <label class="fld">NG (pcs)<input id="pn" type="number" min="0" inputmode="numeric" value="${o?.ng??''}" style="font-size:28px;text-align:center"></label></div>
@@ -445,9 +446,9 @@ function applyMine(){
 async function hydrate(){if(!user)return;const els=[...document.querySelectorAll('[data-pid]')];if(!els.length)return;
  const ps=await user.profiles([...new Set(els.map(e=>e.dataset.pid))]);els.forEach(e=>e.textContent=ps[e.dataset.pid]?.name||'Người dùng')}
 function mesCard(){
- const A=S.cfg.assign||{},st=['D','N'].filter(k=>A[k]).map(k=>`Ca ${k==='D'?'ngày':'đêm'}: ${esc(A[k].day)} · ${Object.keys(A[k].map).length} máy`).join('<br>')||'Chưa nạp dữ liệu MES.';
- return`<div class="card" style="margin-top:10px"><h3>Nhập dữ liệu MES</h3><p class="mute">Chọn file User Reg tải từ MES (.xlsx). Hệ thống lấy máy nào đang chạy mã hàng nào theo ca ghi trong file; máy mới chưa có nhóm được đưa vào nhóm "MCT (chưa phân nhóm)". Mỗi ngày nạp lại một lần.</p>
- ${ioBar('mes','Tải xuống: danh sách máy – mã hàng đang nạp từ MES. Tải lên: chọn file User Reg tải từ MES.')}<input type="file" id="mesfile" accept=".xlsx,.xls" style="display:none"><div id="mesout" class="mute" style="margin-top:6px">${st}</div></div>`}
+ const A=S.cfg.assign||{},st=['D','N'].filter(k=>A[k]).map(k=>`Ca ${k==='D'?'ngày':'đêm'}: ${esc(A[k].day)} · ${Object.keys(A[k].map).length} máy`).join('<br>')||'Chưa nạp dữ liệu.';
+ return`<div class="card" style="margin-top:10px"><h3>Nạp DM_May</h3><p class="mute">Chọn file Excel có sheet <b>DM_May</b> (hoặc file User Reg tải từ MES). App lấy: máy chạy mã hàng nào theo ca, tên hàng (ITEM NM), người đăng ký, và nếu có cả Loại máy, Nhóm kỹ thuật, Nhóm sản lượng, OP1 thì cập nhật luôn. Máy mới chưa có nhóm được đưa vào "MCT (chưa phân nhóm)". Mỗi ngày nạp lại một lần.</p>
+ ${ioBar('mes','Tải xuống: file DM_May đúng bố cục như Sheet. Tải lên: chọn file DM_May hoặc User Reg.')}<input type="file" id="mesfile" accept=".xlsx,.xls" style="display:none"><div id="mesout" class="mute" style="margin-top:6px">${st}</div></div>`}
 document.addEventListener('change',async e=>{
  if(e.target.id!=='mesfile')return;const f=e.target.files[0];if(!f)return;const out=$('#mesout');
  if(!window.XLSX){out.textContent='Chưa tải được thư viện đọc Excel, kiểm tra mạng.';return}
@@ -457,19 +458,31 @@ document.addEventListener('change',async e=>{
   for(const n of wb.SheetNames){const r=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null});const i=r.findIndex(x=>x&&x.some(c=>String(c||'').trim()==='Equip No'));if(i>=0){rows=r;hi=i;break}}
   if(!rows){out.textContent='Không thấy cột "Equip No" trong file.';return}
   const H=rows[hi].map(h=>String(h||'').trim().toUpperCase()),ix=k=>H.findIndex(h=>h.startsWith(k));
-  const cE=ix('EQUIP NO'),cP=ix('PART NO'),cN=ix('ITEM'),cS=ix('WORK PART'),cD=ix('WORKING DAY');
+  const cE=ix('EQUIP NO'),cP=ix('PART NO'),cN=ix('ITEM'),cS=ix('WORK PART'),cD=ix('WORKING DAY'),cW=ix('WORKER'),cL=ix('LINE'),cT=ix('LOẠI MÁY'),cO=ix('OP1'),cG=[['kd',ix('NHÓM KỸ THUẬT CA NGÀY')],['kn',ix('NHÓM KỸ THUẬT CA ĐÊM')],['sd',ix('NHÓM SẢN LƯỢNG CA NGÀY')],['sn',ix('NHÓM SẢN LƯỢNG CA ĐÊM')]],hasInfo=cT>=0||cO>=0||cG.some(g=>g[1]>=0),info={};
   if(cE<0||cP<0||cS<0){out.textContent='Thiếu cột Equip No / Part No / Work Part.';return}
   const A=JSON.parse(JSON.stringify(S.cfg.assign||{})),maps={D:{},N:{}},days={};let n=0,bad=0;
   for(const r of rows.slice(hi+1)){
    const m=String(r[cE]||'').trim();if(!m)continue;if(!/^[A-Za-z0-9_\-]+$/.test(m)){bad++;continue}
+   if(hasInfo&&!info[m]){const g=i=>i>=0?String(r[i]==null?'':r[i]).trim().slice(0,60):null,o={};if(cT>=0)o.t=g(cT);cG.forEach(([f,i])=>{if(i>=0)o[f]=g(i)});if(cO>=0)o.op=/^(x|1|true)$/i.test(g(cO));info[m]=o}
    const sh=+r[cS]===2?'N':'D',part=shortPart(r[cP]);if(!part)continue;
-   const a=maps[sh][m]||(maps[sh][m]=[]);if(!a.some(x=>x.part===part)){a.push({part,name:shortPart(r[cN]).slice(0,80)});n++}
+   const a=maps[sh][m]||(maps[sh][m]=[]);if(!a.some(x=>x.part===part)){a.push({part,name:shortPart(r[cN]).slice(0,80),w:cW>=0?String(r[cW]==null?'':r[cW]).trim().slice(0,20):'',l:cL>=0?String(r[cL]==null?'':r[cL]).trim().slice(0,20):''});n++}
    if(cD>=0&&r[cD])days[sh]=String(r[cD])}
   const shifts=['D','N'].filter(k=>Object.keys(maps[k]).length);
-  if(!shifts.length){out.textContent='Không có dòng hợp lệ.';return}
+  if(!shifts.length&&!Object.keys(info).length){out.textContent='Không có dòng hợp lệ.';return}
   shifts.forEach(k=>{const d=days[k]||'';A[k]={day:d.length===8?d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6):d,map:maps[k]}});
   const cfg=JSON.parse(JSON.stringify(S.cfg));cfg.assign=A;
-  const all=[...new Set(shifts.flatMap(k=>Object.keys(maps[k])))].sort();let added=0;
+  let ni=0;
+  if(Object.keys(info).length){
+   const mc=cfg.machines=cfg.machines||{},op=new Set(cfg.op1||[]);
+   Object.entries(info).forEach(([m,o])=>{const old=mc[m]||{},n={t:o.t!=null?o.t:(old.t||'')};['kd','kn','sd','sn'].forEach(f=>{n[f]=o[f]!=null?o[f]:(old[f]??old[f[0]]??'')});n.k=n.kd||n.kn;n.s=n.sd||n.sn;mc[m]=n;if(o.op!=null){o.op?op.add(m):op.delete(m)}ni++});
+   cfg.op1=[...op];
+   for(const[dept,fs]of[['KT',['kd','kn']],['SL',['sd','sn']]]){
+    const by={};Object.entries(info).forEach(([m,o])=>fs.forEach(f=>{const nm=o[f];if(nm){(by[nm]=by[nm]||new Set()).add(m)}}));
+    Object.keys(by).forEach(nm=>{let g=cfg.groups.find(x=>(x.dept||'SL')===dept&&x.name===nm);
+     if(!g){let k=cfg.groups.length+1;while(cfg.groups.some(x=>x.id==='g'+k))k++;g={id:'g'+k,dept,name:nm,manager:nm,machines:[]};cfg.groups.push(g)}
+     g.machines=[...by[nm]].sort()});
+    if(Object.keys(by).length)cfg.groups=cfg.groups.filter(g=>(g.dept||'SL')!==dept||by[g.name])}}
+  const all=[...new Set([...shifts.flatMap(k=>Object.keys(maps[k])),...Object.keys(info)])].sort();let added=0;
   for(const dept of ['SL','KT']){
    const have=new Set(cfg.groups.filter(g=>(g.dept||'SL')===dept).flatMap(g=>g.machines)),miss=all.filter(x=>!have.has(x));
    if(!miss.length)continue;added+=miss.length;
@@ -477,12 +490,12 @@ document.addEventListener('change',async e=>{
    if(!g){g={id:'g'+(cfg.groups.length+1),dept,name:'MCT (chưa phân nhóm)',manager:'',machines:[]};cfg.groups.push(g)}
    g.machines=[...new Set([...g.machines,...miss])].sort()}
   const known=new Set(cfg.models.map(x=>x.name));let nm=0;
-  shifts.forEach(k=>Object.values(maps[k]).flat().forEach(x=>{if(!known.has(x.part)){known.add(x.part);cfg.models.push({name:x.part,tools:[],title:x.name});nm++}}));
+  shifts.forEach(k=>Object.values(maps[k]).flat().forEach(x=>{if(!known.has(x.part)){known.add(x.part);cfg.models.push({name:x.part,tools:[],title:x.name});nm++}else{const mo=cfg.models.find(y=>y.name===x.part);if(mo&&x.name)mo.title=x.name}}));
   await db.doc('config/main').set(cfg);
-  out.textContent='Đã nạp '+shifts.map(k=>'ca '+(k==='D'?'ngày':'đêm')+': '+Object.keys(maps[k]).length+' máy').join(', ')+'.'+(added?' Máy mới đưa vào nhóm chưa phân nhóm: '+added+'.':'')+(nm?' Mã hàng mới thêm vào danh mục model: '+nm+'.':'')+(bad?' Bỏ qua '+bad+' dòng mã máy lạ.':'')
+  out.textContent='Đã nạp '+shifts.map(k=>'ca '+(k==='D'?'ngày':'đêm')+': '+Object.keys(maps[k]).length+' máy').join(', ')+'.'+(added?' Máy mới đưa vào nhóm chưa phân nhóm: '+added+'.':'')+(ni?' Cập nhật thông tin '+ni+' máy (loại, nhóm, OP1).':'')+(nm?' Mã hàng mới thêm vào danh mục model: '+nm+'.':'')+(bad?' Bỏ qua '+bad+' dòng mã máy lạ.':'')
  }catch(err){out.textContent='Lỗi: '+(err.message||err.code||err)}});
 function memberCard(){
- return`<div class="card" style="margin-top:10px"><h3>Người phụ trách từng nhóm</h3>${ioBar('mem','Tải xuống: danh sách hiện tại (Bộ phận | Tên nhóm | Mã nhân viên), mỗi người một dòng. Tải lên: nhóm nào có trong file thì danh sách của nhóm đó được thay bằng danh sách trong file; nhóm không có trong file giữ nguyên.')}<p class="mute">Gán tài khoản vào nhóm: khi họ mở trang sẽ tự vào đúng nhóm. Gõ tên để tìm, bấm tên để thêm.</p>`+
+ return`<div class="card" style="margin-top:10px"><h3>Người phụ trách từng nhóm</h3><p class="mute">Gán tài khoản vào nhóm: khi họ mở trang sẽ tự vào đúng nhóm. Gõ tên để tìm, bấm tên để thêm.</p>`+
  [...S.cfg.groups,...(S.remote?[]:[{dept:'KHO',name:'Thủ kho'}])].map(g=>{const key=g.dept+'|'+g.name,ids=S.cfg.members?.[key]||[];
   return`<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px"><b>${g.dept==='SL'?'Sản lượng':g.dept==='KHO'?'Kho vật tư':'Kỹ thuật'} · ${esc(g.name)}</b>
   <div>${ids.map(id=>`<span class="chip on" style="display:inline-flex;align-items:center;gap:6px;margin:4px 4px 0 0"><span data-pid="${esc(id)}">…</span><button data-a="memdel" data-key="${esc(key)}" data-id="${esc(id)}" style="background:none;border:0;color:inherit;font-weight:900;font-size:16px">×</button></span>`).join('')}</div>
@@ -493,16 +506,17 @@ document.addEventListener('input',async e=>{const el=e.target;if(!el.classList||
  hits.forEach(h=>{const b=document.createElement('button');b.className='chip';b.dataset.a='memadd';b.dataset.key=el.dataset.key;b.dataset.id=h.id;b.textContent='+ '+h.name;box.appendChild(b)})});
 const isOP1=m=>(S.cfg.op1||[]).some(x=>String(x).toUpperCase()===String(m).toUpperCase());
 const shortPart=p=>String(p||'').replace(/-MC00$/,'').trim();
+const ml=p=>{const m=(S.cfg.models||[]).find(x=>x.name===p);return(m&&m.title)||p||''};
 const dispName=m=>String(m).replace(/^LMSV-/,'');
-const carryMeta=(res,old)=>Object.keys(res.machines).forEach(m=>{const o=old?.[m],n=res.machines[m];if(!o)return;if(!res.hasProd&&o.p?.length)n.p=o.p});
+const carryMeta=(res,old)=>Object.keys(res.machines).forEach(m=>{const o=old?.[m],n=res.machines[m];delete n.p});
 const GCOL=[['kd','Nhóm kỹ thuật ca ngày'],['kn','Nhóm kỹ thuật ca đêm'],['sd','Nhóm sản lượng ca ngày'],['sn','Nhóm sản lượng ca đêm']];
 const GF={KT:['kd','kn'],SL:['sd','sn']};
 const prodList=v=>String(v==null?'':v).split(/[;\n]/).map(x=>x.trim()).filter(Boolean).slice(0,6).map(x=>x.slice(0,80));
-function assignedFor(m){const pl=S.cfg.machines?.[m]?.p;if(pl&&pl.length)return pl.map(x=>({part:x,name:''}));const sh=shiftOfNow().shift,A=S.cfg.assign||{};return A[sh]?.map?.[m]||A[sh==='D'?'N':'D']?.map?.[m]||[]}
+function assignedFor(m){const sh=shiftOfNow().shift,A=S.cfg.assign||{};return A[sh]?.map?.[m]||A[sh==='D'?'N':'D']?.map?.[m]||[]}
 function modelPicker(m,sel){
  const as=assignedFor(m),seen=new Set();let h='';sel=sel||as[0]?.part||'';
- as.forEach(x=>{seen.add(x.part);h+=`<option value="${esc(x.part)}" ${x.part===sel?'selected':''}>${esc(x.part)}${x.name?' – '+esc(x.name):''}</option>`});
- S.cfg.models.forEach(x=>{if(x.tools.length&&!seen.has(x.name)){seen.add(x.name);h+=`<option value="${esc(x.name)}" ${x.name===sel?'selected':''}>${esc(x.name)}</option>`}});
+ as.forEach(x=>{seen.add(x.part);h+=`<option value="${esc(x.part)}" ${x.part===sel?'selected':''}>${esc(x.name||x.part)}</option>`});
+ S.cfg.models.forEach(x=>{if(x.tools.length&&!seen.has(x.name)){seen.add(x.name);h+=`<option value="${esc(x.name)}" ${x.name===sel?'selected':''}>${esc(x.title||x.name)}</option>`}});
  if(sel&&!seen.has(sel))h+=`<option value="${esc(sel)}" selected>${esc(sel)}</option>`;
  return`<label class="fld">Model / mã hàng${as.length?' (theo danh mục máy / MES)':''}<select id="mm">${h}<option value="__other">Khác (nhập tay)…</option></select></label><input id="mo" placeholder="Mã hàng / model" maxlength="60" style="display:none;margin-top:6px">`}
 function bindPicker(){$('#mm').onchange=()=>{$('#mo').style.display=$('#mm').value==='__other'?'block':'none'}}
@@ -596,7 +610,7 @@ function tileModal(m){
  if(stOf(m)==='IDLE')return startModal(m);
  if(st.status==='STOP')return runModal(m);
  const c=calcMachine(m);
- openModal(`<h3>${esc(m)} <span class="mute">${esc(st.model||'')}</span></h3>
+ openModal(`<h3>${esc(m)} <span class="mute">${esc(ml(st.model))}</span></h3>
  <div class="kv"><span>Đang chạy từ ${fmtTime(st.since)}</span><b>${fmtDur((Date.now()-st.since)/60000)}</b></div>
  <div class="kv"><span>Ca này: chạy / dừng</span><b>${fmtDur(c.run)} / ${fmtDur(c.stop)}</b></div>
  <div class="kv"><span>Sản lượng OK / NG</span><b>${c.ok} / ${c.ng}</b></div>
@@ -620,7 +634,7 @@ function renderProd(){
  if(!ms.length)return'<p class="mute">Chưa có máy.</p>';
  return'<div class="row" style="margin-bottom:6px"><button class="btn sm" data-a="quick">⚡ Xem nhanh</button></div><p class="mute">Nhập số thực tế mỗi 2 giờ, máy dừng thì nhập 0 (ô trống = chưa nhập). Sửa số đã nhập sẽ lưu lịch sử.</p><div class="grid">'+ms.map(m=>{
   const p=S.prod.find(p=>p.machine===m&&p.shift===S.ctx.shift),sl=p?.slots||{};
-  return`<div class="card" id="pc-${esc(m)}"><div class="mh"><span class="mname">${esc(m)}</span><span class="mute">${esc(S.state[m]?.model||'')}</span></div>
+  return`<div class="card" id="pc-${esc(m)}"><div class="mh"><span class="mname">${esc(m)}</span><span class="mute">${esc(ml(S.state[m]?.model))}</span></div>
   <table><tr><th>Khoảng</th><th class="n">OK</th><th class="n">NG</th></tr>`+hrs.map((h,i)=>{
    const late=ws+(i+1)*10800e3<=now&&!sl[i];
    return`<tr class="slot"><td>${pad(h)}:00–${pad((h+3)%24)}:00${late?' <span class="tag warn">chưa nhập</span>':''}</td>
@@ -633,7 +647,7 @@ function quickProd(){
  ms.forEach(m=>{const p=S.prod.find(p=>p.machine===m&&p.shift===S.ctx.shift),sl=Object.values(p?.slots||{}).filter(x=>x&&x.at);if(!sl.length)return;
   const last=sl.reduce((a,x)=>x.at>a.at?x:a),c=calcMachine(m);rows.push({m,at:last.at,model:last.model||S.state[m]?.model||'',ok:c.ok,ng:c.ng,by:last.by||'',stops:REASONS.filter(r=>c.by[r.code]>0.5).map(r=>r.name+' '+fmtDur(c.by[r.code]))})});
  rows.sort((a,b)=>b.at-a.at);
- const body=rows.slice(0,80).map(r=>`<tr data-qm="${esc(r.m)}" style="cursor:pointer"><td><b>${esc(dispName(r.m))}</b><div class="mute" style="font-size:11px">${fmtTime(r.at)} · ${esc(r.by)}</div></td><td>${esc(r.model||'—')}</td><td class="n">${r.ok}</td><td class="n">${r.ng}</td><td>${r.stops.length?esc(r.stops.join(', ')):'<span class="mute">—</span>'}</td></tr>`).join('');
+ const body=rows.slice(0,80).map(r=>`<tr data-qm="${esc(r.m)}" style="cursor:pointer"><td><b>${esc(dispName(r.m))}</b><div class="mute" style="font-size:11px">${fmtTime(r.at)} · ${esc(r.by)}</div></td><td>${esc(ml(r.model)||'—')}</td><td class="n">${r.ok}</td><td class="n">${r.ng}</td><td>${r.stops.length?esc(r.stops.join(', ')):'<span class="mute">—</span>'}</td></tr>`).join('');
  openModal(`<h3>Vừa nhập · ${rows.length} máy</h3><div class="mute">Mới nhập ở trên. OK/NG là tổng cả ca; dừng máy lấy từ mục Dừng máy. Bấm một dòng để nhảy tới máy đó.</div>
  <div class="scroll" style="max-height:60vh;margin-top:8px"><table><tr><th>Máy</th><th>Model</th><th class="n">OK</th><th class="n">NG</th><th>Dừng máy</th></tr>${body||'<tr><td colspan="5" class="mute">Chưa nhập số nào trong ca này.</td></tr>'}</table></div>
  <div class="row"><button class="btn" id="mc">Đóng</button></div>`);
@@ -685,7 +699,7 @@ function runModelsCard(ms){
  const r=runModels(ms),mx=Math.max(1,...r.list.map(x=>x.v.length));
  const head=`<b>${r.live?'Máy đang chạy theo model':'Máy đã chạy trong ca theo model'}</b> <span class="mute" style="font-weight:400">· ${r.n}/${ms.length} máy · ${r.list.length} model</span>`;
  if(!r.list.length)return`<div class="card">${head}<p class="mute" style="margin:6px 0 0">${r.live?'Hiện chưa có máy nào chạy.':'Ca này không có máy nào chạy.'}</p></div>`;
- return`<div class="card">${head}`+r.list.map(x=>`<div class="hb" title="${esc(x.k)}: ${esc(x.v.map(dispName).join(', '))}"><span class="nm">${esc(x.k)}</span><div class="tr"><i style="width:${(x.v.length/mx*100).toFixed(0)}%"></i></div><b>${x.v.length} <span class="mute" style="font-weight:400;font-size:10px">${esc(x.v.slice(0,6).map(dispName).join(' '))}${x.v.length>6?' …':''}</span></b></div>`).join('')+'</div>'}
+ return`<div class="card">${head}`+r.list.map(x=>`<div class="hb" title="${esc(ml(x.k))}: ${esc(x.v.map(dispName).join(', '))}"><span class="nm">${esc(ml(x.k))}</span><div class="tr"><i style="width:${(x.v.length/mx*100).toFixed(0)}%"></i></div><b>${x.v.length} <span class="mute" style="font-weight:400;font-size:10px">${esc(x.v.slice(0,6).map(dispName).join(' '))}${x.v.length>6?' …':''}</span></b></div>`).join('')+'</div>'}
 function dashboard(ms,rows,tot,T){
  const cnt={RUN:0,STOP:0,BRK:0,IDLE:0};
  ms.forEach(m=>{const st=stOf(m);if(st==='RUN')cnt.RUN++;else if(st==='STOP')cnt[S.state[m]?.reason==='ST02'?'BRK':'STOP']++;else cnt.IDLE++});
@@ -735,37 +749,24 @@ function csvText(){
 
 function renderSettings(){
  const dv=S.draft||{},g0="";
- const g=S.cfg.groups.map(g=>`${g.dept||'SL'} | ${g.name} | ${g.manager} | ${g.machines.join(',')}`).join('\n');
- const cnt={};['D','N'].forEach(k=>{const c={};Object.values(S.cfg.assign?.[k]?.map||{}).forEach(a=>a.forEach(x=>c[x.part]=(c[x.part]||0)+1));for(const p in c)cnt[p]=Math.max(cnt[p]||0,c[p])});
- const m=[...S.cfg.models].sort((a,b)=>(cnt[b.name]||0)-(cnt[a.name]||0)).map(m=>`${m.name} | ${m.tools.map(t=>`${t.code}:${t.name}:${t.life}`).join(', ')} | ${cnt[m.name]||0} máy | ${m.title||''}`).join('\n');
- return prodCard()+`<div class="card" style="margin-top:10px">${S.draft?'<div class="banner" style="background:#fff4d6;margin-bottom:8px">⚠ Đã nạp dữ liệu từ file vào các ô bên dưới, <b>chưa lưu</b>. Kiểm tra rồi bấm <b>Lưu cài đặt</b>.</div>':''}<h3>Nhóm phụ trách</h3>${ioBar('grp')}<p class="mute">Mỗi dòng: SL hoặc KT | Tên nhóm | Người phụ trách | danh sách máy cách nhau dấu phẩy. SL = nhóm sản lượng (khu vực nhập sản lượng), KT = nhóm kỹ thuật. Một máy có thể nằm ở cả hai bộ phận. Máy của mỗi nhóm theo ca ngày/ca đêm được quyết định bởi bảng <b>Danh mục máy</b> bên dưới.</p>
- <textarea id="cg">${esc(dv.cg??g)}</textarea>
- <h3 style="margin-top:14px">Model và dao</h3>${ioBar('mod')}<p class="mute">Mỗi dòng: Mã hàng | Mã:Tên dao:Tuổi thọ chuẩn, … | số máy (chỉ để xem, tự tính theo MES) | Tên hàng. Ví dụ dao: T01:Dao phá:1500</p>
+  const cnt={};['D','N'].forEach(k=>{const c={};Object.values(S.cfg.assign?.[k]?.map||{}).forEach(a=>a.forEach(x=>c[x.part]=(c[x.part]||0)+1));for(const p in c)cnt[p]=Math.max(cnt[p]||0,c[p])});
+ const m=[...S.cfg.models].sort((a,b)=>(cnt[b.name]||0)-(cnt[a.name]||0)).map(m=>`${m.name} | ${m.tools.map(t=>`${t.code}:${t.name}:${t.life}${t.ic?':'+t.ic:''}`).join(', ')} | ${cnt[m.name]||0} máy | ${m.title||''}`).join('\n');
+ return mesCard()+`<div class="card" style="margin-top:10px">${S.draft?'<div class="banner" style="background:#fff4d6;margin-bottom:8px">⚠ Đã nạp dữ liệu từ file vào các ô bên dưới, <b>chưa lưu</b>. Kiểm tra rồi bấm <b>Lưu cài đặt</b>.</div>':''}<h3>Model và dao</h3>${ioBar('mod')}<p class="mute">Mỗi dòng: Mã hàng | Code:Part name:Tuổi thọ chuẩn, … | số máy (chỉ để xem, tự tính theo MES) | Tên hàng. Code là mã vật tư trong MASTER. Ví dụ: 22072-519_8:EM D12x41:1500</p>
  <textarea id="cm">${esc(dv.cm??m)}</textarea>
- <h3 style="margin-top:14px">Danh mục máy (loại, nhóm kỹ thuật, nhóm sản lượng)</h3>${ioBar('mch')}<p class="mute">Mỗi dòng: Mã máy | Loại | Nhóm KT ca ngày | Nhóm KT ca đêm | Nhóm SL ca ngày | Nhóm SL ca đêm | OP1 | Sản phẩm. Tên nhóm cũng là tên người phụ trách. Cột <b>OP1</b>: ghi <b>x</b> nếu máy chạy OP1 (không nhập sản lượng). Cột <b>Sản phẩm</b>: model hiện sẵn khi bấm RUN, nhiều sản phẩm cách nhau dấu <b>;</b>. Dán thẳng nhiều dòng từ Excel được (dấu | hoặc Tab). Hiện ${(S.cfg.op1||[]).length} máy OP1.</p>
- <textarea id="cmm" style="min-height:160px">${esc(dv.cmm??Object.keys(S.cfg.machines||{}).sort().map(k=>{const o=S.cfg.machines[k];return`${k} | ${o.t} | ${o.kd??o.k??''} | ${o.kn??o.k??''} | ${o.sd??o.s??''} | ${o.sn??o.s??''} | ${(S.cfg.op1||[]).includes(k)?'x':''} | ${(o.p||[]).join('; ')}`}).join('\n'))}</textarea>
+ 
  <div class="err" id="er"></div>
- <div class="row"><button class="btn primary" data-a="savecfg">Lưu cài đặt</button></div></div>${mcCard()}${memberCard()}${mesCard()}${tplCard()}`}
+ <div class="row"><button class="btn primary" data-a="savecfg">Lưu cài đặt</button></div></div>${memberCard()}`}
 
 async function saveCfg(){
  const er=$('#er');er.textContent='';
  try{
-  const groups=$('#cg').value.split('\n').map(x=>x.trim()).filter(Boolean).map((l,i)=>{
-   let p=l.split('|').map(s=>s.trim());if(p.length===3)p=['SL',...p];
-   if(p.length<4||!['SL','KT'].includes(p[0].toUpperCase()))throw new Error('Dòng nhóm sai định dạng (SL/KT | Tên | Người | Máy): '+l);
-   return{id:'g'+(i+1),dept:p[0].toUpperCase(),name:p[1],manager:p[2],machines:p[3].split(',').map(s=>s.trim()).filter(Boolean)}});
-  const seen=new Set();groups.forEach(g=>g.machines.forEach(m=>{if(!/^[A-Za-z0-9_\-]+$/.test(m))throw new Error('Tên máy chỉ gồm chữ, số, - _ : '+m);const k=g.dept+'|'+g.name+'|'+m;if(seen.has(k))throw new Error('Máy trùng trong nhóm '+g.dept+' '+g.name+': '+m);seen.add(k)}));
+  const groups=S.cfg.groups||[];
   const models=$('#cm').value.split('\n').map(x=>x.trim()).filter(Boolean).map(l=>{
    const p=l.split('|').map(s=>s.trim());
    const tools=(p[1]||'').split(',').map(s=>s.trim()).filter(Boolean).map(t=>{const q=t.split(':').map(s=>s.trim());
-    if(q.length<3||isNaN(+q[2]))throw new Error('Dao sai định dạng: '+t);return{code:q[0],name:q[1],life:+q[2]}});
+    if(q.length<3||isNaN(+q[2]))throw new Error('Dao sai định dạng: '+t);const ic=(q[3]||'').replace(/\s+/g,'_');if(ic&&!/^[A-Za-z0-9_.\-]+$/.test(ic))throw new Error('Code vật tư sai: '+q[3]);return{code:q[0],name:q[1],life:+q[2],...(ic?{ic}:{})}});
    return{name:p[0],tools,title:(p[3]||'').slice(0,80)}});
-  const machines={},op1=[];
-  $('#cmm').value.split('\n').map(x=>x.trim()).filter(Boolean).forEach(l=>{const p=l.split(/\s*\|\s*|\t/).map(x=>x.trim());
-   if(p.length<2||!/^[A-Za-z0-9_\-]+$/.test(p[0]))throw new Error('Dòng danh mục máy sai (Mã máy | Loại | KT ngày | KT đêm | SL ngày | SL đêm | OP1 | Sản phẩm): '+l);
-   const o={t:p[1],kd:p[2]||'',kn:p[3]||'',sd:p[4]||'',sn:p[5]||''};o.k=o.kd||o.kn;o.s=o.sd||o.sn;machines[p[0]]=o;
-   const pr=prodList(p.slice(7).join(' | '));if(pr.length)o.p=pr;if(/^(x|1|true|op1)$/i.test(p[6]||''))op1.push(p[0])});
-  (S.cfg.op1||[]).forEach(m=>{if(!machines[m]&&!op1.includes(m))op1.push(m)});
+  const machines=S.cfg.machines||{},op1=S.cfg.op1||[];
   const keys=new Set([...groups.map(g=>g.dept+'|'+g.name),'KHO|Thủ kho']),members=Object.fromEntries(Object.entries(S.cfg.members||{}).filter(([k])=>keys.has(k)));
   await db.doc('config/main').set({groups,models,members,op1,assign:S.cfg.assign||{},machines});S.draft=null;toast('Đã lưu cài đặt.');rr()
  }catch(e){er.textContent=e.message}}
@@ -782,7 +783,7 @@ function subInv(){
  if(S.invSub||!db)return;S.invSub=true;const ld=k=>{S.loaded[k]=true;rr()},er=e=>{S.err='Lỗi đọc kho: '+e.code;rr()};
  db.collection('inv_items').onSnapshot(sn=>{S.items={};sn.docs.forEach(d=>S.items[d.id]=d.data());ld('items')},er);
  db.collection('inv_tx').onSnapshot(sn=>{S.tx=sn.docs.map(d=>d.data()).sort((a,b)=>b.at-a.at);ld('tx')},er);
- db.collection('inv_req').onSnapshot(sn=>{S.reqs=sn.docs.map(d=>d.data()).sort((a,b)=>b.at-a.at);ld('reqs')},er);
+ db.collection('inv_req').onSnapshot(sn=>{const all=sn.docs.map(d=>d.data());S.kk=all.find(x=>x&&x.id==='kk_lock')||null;S.reqs=all.filter(x=>x&&x.kind!=='LOCK'&&x.kind!=='KK').sort((a,b)=>b.at-a.at);ld('reqs')},er);
  db.collection('gauges').onSnapshot(sn=>{S.gauges={};sn.docs.forEach(d=>S.gauges[d.id]=d.data());S.loaded.gauges=true;rr()},()=>{});
  db.collection('gauge_log').onSnapshot(sn=>{S.glog=sn.docs.map(d=>d.data()).sort((a,b)=>b.at-a.at);const h={};S.glog.forEach(e=>{if(!(e.gid in h))h[e.gid]=e});S._gh={};for(const k in h)if(h[k].type==='OUT')S._gh[k]=h[k];rr()},()=>{})}
 function invCalc(){
@@ -798,9 +799,9 @@ function renderInv(){
  const nav=keeper?[['home','🏠','Chính'],['stock','📦','Tồn'],['use','🔧','Tiêu hao'],['hist','🕘','Lịch sử'],['cat','📋','Danh mục'],['out','📤','Xuất',pend||''],['in','📥','Nhập'],['req','📝','Yêu cầu'],['gauge','📐','Đo/kiểm']]:[['home','🏠','Tổng quan'],['stock','📦','Tồn'],['use','🔧','Tiêu hao'],['hist','🕘','Lịch sử'],['req','📝','Yêu cầu'],['gauge','📐','Đo/kiểm']];
  const bar=`<div class="kbar ${keeper?'k8':'k6'}">${nav.map(([k,ic,nm,bd])=>`<button class="kb3 ${(S.kho===k||(k==='home'&&!S.kho))?'on':''}" data-a="kho" data-k="${k}"><span class="ki">${ic}</span><span>${nm}</span>${bd?`<span class="kbd">${bd}</span>`:''}</button>`).join('')}</div>`;
  if(S.kho==='home'||!S.kho)return invHome(keeper,pend)+bar;
- const names={out:'Xuất kho',req:'Yêu cầu xuất',stock:'Tồn kho',use:'Tiêu hao và chi phí',hist:'Lịch sử giao dịch',in:'Nhập kho',cat:'Danh mục vật tư',gauge:'Dụng cụ đo / kiểm'};
+ const names={out:'Xuất kho',req:'Yêu cầu xuất',stock:'Tồn kho',use:'Tiêu hao và chi phí',hist:'Lịch sử giao dịch',in:'Nhập kho',cat:'Danh mục vật tư',gauge:'Dụng cụ đo / kiểm',rep:'Báo cáo kho'};
  return`<div class="khead"><button class="btn sm" data-a="kho" data-k="home">◀ Tổng quan</button><b>${names[S.kho]||''}</b></div>`+
- ({stock:invStock,req:invReq,out:invOut,use:invUse,hist:invHist,in:invIn,cat:invCat,gauge:invGauge}[S.kho]||invStock)()+bar}
+ ({stock:invStock,req:invReq,out:invOut,use:invUse,hist:invHist,in:invIn,cat:invCat,gauge:invGauge,rep:invRep}[S.kho]||invStock)()+bar}
 /* ---------- Dụng cụ đo / kiểm (pin gauge, dưỡng…) ---------- */
 S.gauges={};S.gq='';S.gf='ALL';
 const GST={USE:'Đang dùng',REPAIR:'Đang sửa',NOUSE:'Không sử dụng',SCRAP:'Loại bỏ'};S.gk='ALL';const GKIND={PIN:'Pin',JIG:'Jig',DEVICE:'Thiết bị đo'};
@@ -1065,6 +1066,7 @@ function invHome(keeper,pend){
  h+=`<div class="card"><b>Tồn theo nhóm (giá trị)</b>`+(gk.length?gk.map(([g,o])=>`<div class="hb" title="${esc(g)}: ${o.n} mã"><span class="nm" style="width:92px">${esc(g)}</span><div class="tr"><i style="width:${(o.v/mxg*100).toFixed(0)}%"></i></div><b style="width:88px">${money(o.v)}</b></div>`).join(''):'<p class="mute">Chưa có danh mục.</p>')+'</div>';
  const rec=S.tx.filter(t=>inC(t.code)).slice(0,6);
  h+=`<div class="card" style="grid-column:1/-1"><div class="mh"><b>Hoạt động gần đây</b><button class="btn sm" data-a="kho" data-k="hist">Tất cả</button></div><div class="scroll"><table><tbody>${rec.map(txRow).join('')||'<tr><td class="mute">Chưa có giao dịch.</td></tr>'}</tbody></table></div></div>`;
+ h+=`<div class="card" style="grid-column:1/-1"><div class="mh"><b>📊 Báo cáo tổng hợp</b><button class="btn sm" data-a="kho" data-k="rep">Mở</button></div><p class="mute">Theo nhóm vật tư, cảnh báo tồn, tiêu hao theo máy và model, chọn kỳ tuỳ ý.</p></div>`;
  return h+'</div></div>'}
 function invOut(){
  if(!isKeeper())return'<p class="mute">Chỉ thủ kho được xuất kho. Bạn tạo yêu cầu ở ô Yêu cầu.</p>';
@@ -1084,7 +1086,7 @@ function invStock(){
  <div class="chips" style="padding:6px 0!important">${['ALL','LOW',...Object.keys(CATS)].map(g=>`<button class="chip ${S.kg===g?'on':''}" data-a="kg" data-k="${esc(g)}">${g==='ALL'?'Tất cả':g==='LOW'?'Dưới mức':esc(g)}</button>`).join('')}</div>
  <input id="ksearch" placeholder="Tìm mã, tên, barcode…" value="${esc(S.kq)}" style="width:100%;margin-bottom:6px">
  <div class="card scroll" style="padding:4px 8px"><table><thead><tr><th>Mã / tên</th><th class="n">Tồn kho</th><th class="n">Giá trị</th></tr></thead><tbody id="klist">${stockRows()}</tbody></table></div>
- <p class="mute">Tồn kho = nhập − xuất ± điều chỉnh.</p>`}
+ <p class="mute">Tồn kho = nhập − xuất ± điều chỉnh.</p><div class="row"><button class="btn" data-a="kho" data-k="rep">📊 Báo cáo tổng hợp</button></div>${kkCard()}`}
 function itemModal(code){
  const it=S.items[code];if(!it)return;const x=invCalc()[code],h=S.tx.filter(t=>t.code===code).slice(0,15);
  openModal(`<h3>${esc(code)} · ${esc(it.name)}</h3><div class="kv"><span>Nhóm</span><b>${esc(it.grp||'')}</b></div><div class="kv"><span>Quy cách / ĐVT</span><b>${esc(it.spec||'–')} / ${esc(it.unit||'–')}</b></div><div class="kv"><span>Tồn kho</span><b>${x.stock}</b></div><div class="kv"><span>Tồn tối thiểu / đơn giá</span><b>${+it.min||0} / ${money(it.price)}</b></div><div class="kv"><span>Barcode</span><b>${esc(it.barcode||'–')}</b></div>
@@ -1092,7 +1094,78 @@ function itemModal(code){
  <div class="row">${isKeeper()?`<button class="btn" id="kadj">Điều chỉnh tồn</button>`:''}<button class="btn" id="kx">Đóng</button></div>`);
  $('#kx').onclick=closeModal;
  if($('#kadj'))$('#kadj').onclick=()=>adjModal(code,x.stock)}
+/* ---------- KIỂM KÊ: tải file (khoá nhập/xuất) -> đếm -> tải lên chốt ---------- */
+const kkOn=()=>!!(S.kk&&S.kk.status==='LOCK');
+function kkBlock(){if(kkOn()){toast('Đang kiểm kê, tạm dừng nhập/xuất/điều chỉnh kho. Thủ kho chốt hoặc huỷ kiểm kê để mở lại.');return true}return false}
+function kkCard(){
+ if(!isKeeper())return kkOn()?'<div class="banner" style="margin-top:8px;background:#fff4d6">⚠ Kho đang kiểm kê, tạm dừng nhập và xuất.</div>':'';
+ const on=kkOn();
+ if(!on)return`<div class="card" style="margin-top:10px"><h3>Kiểm kê</h3><p class="mute">Bấm tải file: app khoá nhập/xuất, xuất file Excel có sẵn tồn sổ. Đếm kho, điền cột Inventory (và Note nếu lệch), rồi tải file lên để chốt.</p><div class="row tight"><button class="btn primary" data-kk="start">⬇ Bắt đầu kiểm kê (tải file)</button></div><div id="kkout"></div></div>`;
+ return`<div class="card" style="margin-top:10px;border:2px solid var(--warn)"><h3>Đang kiểm kê</h3><p class="mute">Bắt đầu ${new Date(S.kk.at).toLocaleString('vi-VN')} bởi ${esc(S.kk.by||'')}. Nhập/xuất/điều chỉnh đang tạm dừng.</p><div class="row tight"><button class="btn" data-kk="again">⬇ Tải lại file</button><button class="btn primary" data-kk="up">⬆ Tải file đã đếm</button><button class="btn danger" data-kk="cancel">Huỷ kiểm kê</button></div><input type="file" id="kkfile" accept=".xlsx,.xls" style="display:none"><div id="kkout"></div></div>`}
+function kkFile(){
+ const c=invCalc(),ks=Object.keys(S.items).sort(natural);
+ const rows=[['Code','Tên','Nhóm','ĐVT','Tồn sổ','Inventory (số đếm)','Gap','Note (bắt buộc nếu lệch)']];
+ ks.forEach((k,i)=>{const it=S.items[k],r=i+2;rows.push([k,it.name||'',it.grp||'',it.unit||'',c[k].stock,'',{t:'n',f:'IF(F'+r+'="","",F'+r+'-E'+r+')'},''])});
+ const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[22,42,18,8,10,18,10,40].map(x=>({wch:x}));
+ XLSX.utils.book_append_sheet(wb,ws,'KIEM_KE');
+ const g=[['MA_KIEM_KE',S.kk.kkId],['Thời điểm tải',new Date(S.kk.at).toLocaleString('vi-VN')],['Người tải',S.kk.by||''],[''],['Cách dùng'],['1. Chỉ điền cột Inventory (số đếm thực tế) và Note. Không đổi cột Code, không đổi mã kiểm kê ở trên.'],['2. Inventory để trống = chưa đếm, app giữ nguyên tồn sổ (không coi là 0).'],['3. Mã có Gap khác 0 bắt buộc ghi Note lý do.'],['4. Điền xong vào app: Kho > Tồn > Kiểm kê > Tải file đã đếm.']];
+ const w2=XLSX.utils.aoa_to_sheet(g);w2['!cols']=[{wch:18},{wch:60}];XLSX.utils.book_append_sheet(wb,w2,'HUONG_DAN');
+ XLSX.writeFile(wb,'MCT_KiemKe_'+new Date(S.kk.at).toISOString().slice(0,10)+'.xlsx')}
+function kkParse(wb){
+ const errs=[],warns=[],lines=[],c=invCalc();let id='';
+ const hd=wb.Sheets['HUONG_DAN'];if(hd){const A=XLSX.utils.sheet_to_json(hd,{header:1,defval:''});const r=A.find(x=>String(x[0]).trim()==='MA_KIEM_KE');if(r)id=String(r[1]||'').trim()}
+ if(!id)errs.push('Không thấy mã kiểm kê (sheet HUONG_DAN). Hãy dùng đúng file tải từ app.');
+ else if(!S.kk||S.kk.kkId!==id)errs.push('File này không thuộc đợt kiểm kê đang mở (mã '+id+'). Tải file mới từ app.');
+ const ws=wb.Sheets['KIEM_KE'];if(!ws){errs.push('Không thấy sheet KIEM_KE.');return{id,errs,warns,lines,n:0,nd:0}}
+ const A=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});const hi=A.findIndex(r=>r.some(x=>String(x).trim()==='Code'));
+ if(hi<0){errs.push('Không thấy cột Code.');return{id,errs,warns,lines,n:0,nd:0}}
+ const H=A[hi].map(x=>String(x).trim()),ci=H.indexOf('Code'),ii=H.findIndex(x=>x.startsWith('Inventory')),ni=H.findIndex(x=>x.startsWith('Note'));
+ if(ii<0)errs.push('Không thấy cột Inventory.');
+ const seen={};let n=0,nd=0;
+ for(let r=hi+1;r<A.length&&errs.length<30;r++){const row=A[r],code=String(row[ci]||'').trim();if(!code)continue;
+  if(seen[code]){errs.push('Dòng '+(r+1)+': mã '+code+' bị lặp.');continue}seen[code]=1;
+  if(!S.items[code]){errs.push('Dòng '+(r+1)+': mã '+code+' không có trong danh mục.');continue}
+  const raw=row[ii];if(raw===''||raw==null||String(raw).trim()==='')continue;
+  const v=+String(raw).replace(/\./g,'').replace(',','.');
+  if(!Number.isInteger(v)||v<0){errs.push('Dòng '+(r+1)+' ('+code+'): Inventory phải là số nguyên ≥ 0, đang là "'+raw+'".');continue}
+  n++;const book=c[code]?c[code].stock:0,d=v-book,note=ni>=0?String(row[ni]||'').trim().slice(0,80):'';
+  if(d!==0){nd++;if(!note){errs.push('Dòng '+(r+1)+' ('+code+'): lệch '+(d>0?'+':'')+d+' nhưng thiếu Note.');continue}}
+  lines.push({code,book,counted:v,d,note})}
+ if(S.kk&&S.kk.snap){const ch=Object.keys(S.kk.snap).filter(k=>S.items[k]&&(c[k]?c[k].stock:0)!==S.kk.snap[k]).length;if(ch)warns.push(ch+' mã có tồn sổ khác lúc tải file (có giao dịch phát sinh sau khi khoá). Gap tính theo tồn sổ hiện tại.')}
+ if(!n&&!errs.length)warns.push('Chưa có dòng nào điền Inventory.');
+ return{id,errs,warns,lines,n,nd}}
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-kk]');if(!t)return;const a=t.dataset.kk,out=document.getElementById('kkout');
+ if(!isKeeper()){toast('Chỉ thủ kho được kiểm kê.');return}
+ if(a==='start'){if(!window.XLSX){toast('Chưa tải được thư viện Excel, kiểm tra mạng.');return}if(kkOn()){toast('Đang có đợt kiểm kê.');return}
+  if(S.reqs.some(r=>r.status==='PEND')&&!confirm('Còn '+S.reqs.filter(r=>r.status==='PEND').length+' yêu cầu xuất đang chờ. Khi khoá sẽ không xuất được cho đến khi chốt hoặc huỷ kiểm kê. Vẫn bắt đầu?'))return;
+  if(!confirm('Bắt đầu kiểm kê sẽ TẠM DỪNG toàn bộ nhập, xuất và điều chỉnh kho cho đến khi bạn chốt hoặc huỷ. Tiếp tục?'))return;
+  if(!needWho())return;t.disabled=true;
+  try{const c=invCalc(),snap={};Object.keys(S.items).forEach(k=>snap[k]=c[k]?c[k].stock:0);
+   const doc={id:'kk_lock',kind:'LOCK',status:'LOCK',kkId:'kk'+Date.now().toString(36),at:Date.now(),by:who(),byId:myId||null,snap};
+   await db.doc('inv_req/kk_lock').set(doc);S.kk=doc;kkFile();toast('Đã khoá kho và tải file kiểm kê.')}catch(x){t.disabled=false;toast('Lỗi: '+(x.message||x))}return}
+ if(a==='again'){if(!kkOn())return;if(!window.XLSX){toast('Chưa tải được thư viện Excel.');return}kkFile();return}
+ if(a==='up'){if(!kkOn())return;const f=document.getElementById('kkfile');if(f){f.value='';f.click()}return}
+ if(a==='cancel'){if(!kkOn())return;if(!confirm('Huỷ đợt kiểm kê và mở khoá kho? Chưa ghi nhận số đếm nào.'))return;t.disabled=true;
+  try{await db.doc('inv_req/kk_lock').update({status:'OFF',closedAt:Date.now(),closedBy:who(),cancelled:true});toast('Đã huỷ kiểm kê, kho mở lại.')}catch(x){t.disabled=false;toast('Lỗi: '+(x.message||x))}return}
+ if(a==='apply'){const r=window._kk;if(!r||r.errs.length||!kkOn()||S.kk.kkId!==r.id)return;t.disabled=true;
+  try{const day=new Date().toLocaleDateString('vi-VN',{day:'2-digit',month:'2-digit'}),list=[];
+   r.lines.filter(x=>x.d!==0).forEach(x=>{const d=mkTx({type:'ADJ',code:x.code,qty:x.d,note:'Kiểm kê '+day+': '+x.note,kk:r.id,book:x.book,counted:x.counted},'kk_'+r.id+'_'+x.code);list.push({path:'inv_tx/'+d.id,data:d})});
+   if(list.length)await bulkSet(list,(i,n)=>{if(out)out.textContent='Đang ghi '+i+'/'+n+'…'});
+   await db.doc('inv_req/kk_'+r.id).set({id:'kk_'+r.id,kind:'KK',status:'KK',at:Date.now(),by:who(),byId:myId||null,kkId:r.id,lines:r.lines.map(x=>({c:x.code,b:x.book,n:x.counted,t:x.note}))});
+   await db.doc('inv_req/kk_lock').update({status:'OFF',closedAt:Date.now(),closedBy:who(),counted:r.n,diff:r.nd});
+   window._kk=null;toast('Đã chốt kiểm kê: '+r.n+' mã đã đếm, '+r.nd+' mã lệch. Kho mở lại.')}catch(x){t.disabled=false;toast('Lỗi: '+(x.message||x)+'. Bấm lại để ghi tiếp (ghi lặp không bị trùng).')}}});
+document.addEventListener('change',e=>{const id=e.target.id;if(id==='rpf'||id==='rpt'){if(id==='rpf')S.rf=e.target.value;else S.rt=e.target.value;S.rp='';rr()}});
+document.addEventListener('change',async e=>{if(e.target.id!=='kkfile')return;const f=e.target.files[0],out=document.getElementById('kkout');if(!f||!out)return;
+ if(!window.XLSX){out.innerHTML='<div class="err">Chưa tải được thư viện đọc Excel.</div>';return}
+ try{const r=kkParse(XLSX.read(await f.arrayBuffer(),{type:'array'}));window._kk=r;
+  const dl=r.lines.filter(x=>x.d!==0);
+  out.innerHTML=`<div style="margin-top:8px"><b>${r.n}</b> mã đã đếm · <b>${r.nd}</b> mã lệch · ${Object.keys(S.items).length-r.n} mã chưa đếm (giữ tồn sổ)</div>`+
+   (dl.length?`<div class="card scroll" style="padding:4px 8px;margin-top:6px"><table><thead><tr><th>Mã</th><th class="n">Sổ</th><th class="n">Đếm</th><th class="n">Lệch</th></tr></thead><tbody>${dl.slice(0,40).map(x=>`<tr><td>${esc(x.code)}<div class="mute">${esc(x.note)}</div></td><td class="n">${x.book}</td><td class="n">${x.counted}</td><td class="n"><b style="color:${x.d<0?'var(--stop)':'var(--run)'}">${x.d>0?'+':''}${x.d}</b></td></tr>`).join('')}</tbody></table>${dl.length>40?'<div class="mute">…và '+(dl.length-40)+' mã nữa</div>':''}</div>`:'')+
+   r.warns.map(w=>'<div class="banner" style="background:#fff4d6;margin-top:6px">⚠ '+esc(w)+'</div>').join('')+
+   (r.errs.length?`<div class="err" style="margin-top:6px">Có ${r.errs.length} lỗi, sửa file rồi tải lại:<br>${r.errs.slice(0,15).map(esc).join('<br>')}</div>`:`<div class="row"><button class="btn primary" data-kk="apply">Chốt kiểm kê</button></div>`)
+ }catch(x){out.innerHTML='<div class="err">Không đọc được file: '+esc(x.message||x)+'</div>'}});
 function adjModal(code,cur){
+ if(kkBlock())return;
  openModal(`<h3>Điều chỉnh tồn · ${esc(code)}</h3><p class="mute">Tồn hiện tại ${cur}. Nhập tồn thực tế sau kiểm kê, hệ thống ghi phiếu điều chỉnh (không sửa giao dịch cũ).</p><label class="fld">Tồn thực tế<input id="aq" type="number" inputmode="numeric" min="0"></label><label class="fld">Lý do (bắt buộc)<input id="an" maxlength="80"></label><div class="err" id="er"></div><div class="row"><button class="btn" id="mc">Huỷ</button><button class="btn primary" id="mok">Lưu</button></div>`);
  $('#mc').onclick=closeModal;
  $('#mok').onclick=async()=>{const v=$('#aq').value,n=($('#an').value||'').trim();
@@ -1155,6 +1228,7 @@ function reqModal(preset){
 const PURPOSES=['Thay dao','Sản xuất','Bảo trì','Setting','Khác'];
 function recentReceivers(n){const o=[];S.tx.forEach(t=>{if(t.type==='OUT'&&t.to&&!o.includes(t.to))o.push(t.to)});return o.slice(0,n)}
 function directOutModal(){
+ if(kkBlock())return;
  const ms=allMachines();let purpose='';
  openModal(`<h3>Xuất kho trực tiếp</h3><datalist id="dlI">${itemOpts()}</datalist><datalist id="dlM">${ms.map(m=>`<option value="${esc(dispName(m))}">`).join('')}</datalist>
  <label class="fld" style="margin-top:0">Quét mã hoặc gõ mã vật tư<div class="row" style="margin:4px 0 0"><input id="dsc" list="dlI" autocomplete="off" placeholder="Quét bằng máy quét rồi Enter" style="flex:1;min-width:0"><button type="button" class="btn" id="dcam">📷</button></div></label>${camBox}
@@ -1200,9 +1274,10 @@ function invIn(){
  const last=S.tx.filter(t=>t.type==='IN').slice(0,5),pre=S.pre||'',pk=resolveItem(pre);S.pre='';
  return`<datalist id="dlI">${itemOpts()}</datalist><div class="card"><label class="fld" style="margin-top:0">Mã vật tư (gõ, quét máy quét hoặc camera)<div class="row" style="margin:4px 0 0"><input id="ic" list="dlI" autocomplete="off" placeholder="Mã hoặc barcode" value="${esc(pre)}" style="flex:1;min-width:0"><button class="btn" data-a="iscan">📷</button></div></label><div id="iname" class="mute" style="min-height:18px">${pk?esc(S.items[pk].name):''}</div>${camBox}
  <label class="fld">Số lượng thực nhận${stepper('iq','','',[5,10,20,50])}</label>
- <label class="fld">Số phiếu / nhà cung cấp<input id="in" maxlength="60" value="${esc(S.lastPo||'')}"></label><div class="err" id="er"></div>
+ <label class="fld">Số phiếu / nhà cung cấp<input id="in" maxlength="60" value="${esc(S.lastPo||'')}"></label>
+ <label class="fld">Ghi chú (không bắt buộc)<input id="imemo" maxlength="80"></label><div class="err" id="er"></div>
  <button class="btn primary big" style="width:100%;margin-top:10px" data-a="doin">GHI NHẬP</button></div>
- <div class="card" style="margin-top:8px"><b>Vừa nhập</b>${last.map(t=>`<div class="krow"><div><b>${esc(t.code)}</b> ${esc(itemName(t.code))}<div class="mute">${esc(t.note||'')} · ${new Date(t.at).toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</div></div><b style="font-size:18px">+${t.qty}</b></div>`).join('')||'<p class="mute">Chưa có.</p>'}</div>
+ <div class="card" style="margin-top:8px"><b>Vừa nhập</b>${last.map(t=>`<div class="krow"><div><b>${esc(t.code)}</b> ${esc(itemName(t.code))}<div class="mute">${esc(t.note||'')}${t.memo?' · '+esc(t.memo):''} · ${new Date(t.at).toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</div></div><b style="font-size:18px">+${t.qty}</b></div>`).join('')||'<p class="mute">Chưa có.</p>'}</div>
  <details class="kd" style="margin-top:8px"><summary>Nhập nhiều dòng từ Excel</summary><p class="mute">Dán các cột: Mã | Số lượng | Số phiếu. Copy trực tiếp từ Excel được.</p><textarea id="ib" placeholder="T01	20	PO-123"></textarea><div class="err" id="er2"></div><div class="row"><button class="btn primary" data-a="doinbulk">Nhập danh sách</button></div></details>`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-st],[data-set]');if(!b)return;const el=document.getElementById(b.dataset.for);if(!el)return;
  el.value=b.dataset.set!=null?+b.dataset.set:Math.max(0,(+el.value||0)+(+b.dataset.st));el.dispatchEvent(new Event('input',{bubbles:true}))});
@@ -1211,17 +1286,17 @@ document.addEventListener('input',e=>{const el=e.target;
  if(el.id==='hsearch'){S.hq=el.value;setHome()}
  if(el.id==='ic'){const k=resolveItem(el.value),n=$('#iname');if(n)n.textContent=k?S.items[k].name+' · tồn '+invCalc()[k].stock+' '+(S.items[k].unit||''):(el.value?'Mã chưa có trong danh mục':'')}
  if(el.classList&&el.classList.contains('rc')){const k=resolveItem(el.value),n=el.closest('.rl')&&el.closest('.rl').querySelector('.rn');if(n)n.textContent=k?S.items[k].name:(el.value?'Mã chưa có':'')}});
-function giveModal(id){
+function giveModal(id){if(kkBlock())return;
  const r=S.reqs.find(x=>x.id===id);if(!r||r.status!=='PEND')return;
  if(!isAdmin&&myId&&r.byId===myId){toast('Không được tự xác nhận xuất yêu cầu của chính mình.');return}
  if(r.kind==='GAUGE'){gGiveModal(r);return}
  const c=invCalc();mbox._ok=new Set();
- openModal(`<h3>Xuất kho · ${esc(r.machine?dispName(r.machine):'')}</h3><p class="mute">${esc(r.by)} yêu cầu${r.note?' · '+esc(r.note):''}. Quét mã từng vật tư rồi mới xác nhận. Chỉ trừ tồn khi bấm xác nhận.</p>`+
- r.lines.map((l,i)=>{const st=c[l.code]?c[l.code].stock:0;return`<div class="card" style="margin-top:6px;padding:8px 10px"><div class="mh"><b>${esc(l.code)} ${esc(itemName(l.code)||'(chưa có trong danh mục)')}</b><span class="tag IDLE" id="ln${i}">chưa quét</span></div><div class="mute">Tồn ${st} · yêu cầu ${l.qty}</div><div class="row" style="margin:6px 0 0;align-items:center"><span class="mute" style="flex:none">Giao</span>${stepper('gq'+i,Math.min(l.qty,Math.max(0,st)),'gq')}</div></div>`}).join('')+
- `<button class="btn primary big" id="cb" style="width:100%;margin-top:8px">📷 QUÉT MÃ</button>${camBox}<input id="sc" placeholder="Hoặc gõ / máy quét: mã rồi Enter" autocomplete="off" style="width:100%;margin-top:6px"><div class="err" id="er"></div><div class="row"><button class="btn" id="mc">Huỷ</button><button class="btn primary" id="mok">Xác nhận đã giao</button></div>`);
+ openModal(`<h3>Xuất kho · ${esc(r.machine?dispName(r.machine):'')}</h3><p class="mute">${esc(r.by)} yêu cầu${r.note?' · '+esc(r.note):''}. Bấm xác nhận là đồng ý xuất đúng số lượng bên dưới (có thể chỉnh nếu giao ít hơn). Quét mã chỉ là tuỳ chọn để đối chiếu. Chỉ trừ tồn khi bấm xác nhận.</p>`+
+ r.lines.map((l,i)=>{const st=c[l.code]?c[l.code].stock:0;return`<div class="card" style="margin-top:6px;padding:8px 10px"><div class="mh"><b>${esc(l.code)} ${esc(itemName(l.code)||'(chưa có trong danh mục)')}</b><span class="tag IDLE" id="ln${i}">chưa đối chiếu</span></div><div class="mute">Tồn ${st} · yêu cầu ${l.qty}</div><div class="row" style="margin:6px 0 0;align-items:center"><span class="mute" style="flex:none">Giao</span>${stepper('gq'+i,Math.min(l.qty,Math.max(0,st)),'gq')}</div></div>`}).join('')+
+ `${r.src==='TC'?'<div class="card" style="margin-top:6px;padding:8px 10px"><b>Dao cũ nhận lại</b> <span class="mute">(không bắt buộc)</span><div class="row" style="margin:6px 0 0"><input id="bq" type="number" min="0" inputmode="numeric" placeholder="Số lượng" style="flex:1;min-width:0"><select id="bs" style="flex:1"><option value="">Tình trạng</option><option>NG</option><option>OK</option></select></div></div>':''}<button class="btn big" id="cb" style="width:100%;margin-top:8px">📷 Quét mã đối chiếu (không bắt buộc)</button>${camBox}<input id="sc" placeholder="Hoặc gõ / máy quét: mã rồi Enter" autocomplete="off" style="width:100%;margin-top:6px"><div class="err" id="er"></div><div class="row"><button class="btn" id="mc">Huỷ</button><button class="btn primary" id="mok">Xác nhận đã giao</button></div>`);
  $('#mc').onclick=closeModal;
  document.querySelectorAll('.gq').forEach((el,i)=>{el.dataset.i=i});
- const mark=i=>{const el=$('#ln'+i);if(el){el.textContent='✓ đã quét';el.className='tag RUN'}};
+ const mark=i=>{const el=$('#ln'+i);if(el){el.textContent='✓ đã đối chiếu';el.className='tag RUN'}};
  const apply=val=>{const v=String(val||'').trim().toLowerCase();if(!v)return false;
   for(let i=0;i<r.lines.length;i++){if(mbox._ok.has(i))continue;const it=S.items[r.lines[i].code]||{};
    if([r.lines[i].code,it.barcode].filter(Boolean).some(x=>String(x).toLowerCase()===v)){mbox._ok.add(i);mark(i);$('#sm').textContent='';if(mbox._ok.size===r.lines.length)stopCam();return true}}
@@ -1233,11 +1308,12 @@ function giveModal(id){
   if(!needWho())return;const given=[];let bad='';
   document.querySelectorAll('.gq').forEach(el=>{const i=+el.dataset.i,l=r.lines[i],q=Math.round(+el.value);const st=c[l.code]?c[l.code].stock:0;
    if(!(q>=0)){bad='Số lượng không hợp lệ.';return}if(q>st){bad='Không xuất vượt tồn: '+l.code+' chỉ còn '+st+'.';return}
-   if(q>0){if(!S.items[l.code]){bad='Mã '+l.code+' chưa có trong danh mục.';return}if(!mbox._ok.has(i)){bad='Chưa quét mã '+l.code+'.';return}given.push({code:l.code,qty:q})}});
+   if(q>0){if(!S.items[l.code]){bad='Mã '+l.code+' chưa có trong danh mục.';return}given.push({code:l.code,qty:q})}});
   if(bad){$('#er').textContent=bad;return}if(!given.length){$('#er').textContent='Không có dòng nào để xuất. Dùng Từ chối nếu không giao.';return}
   $('#mok').disabled=true;
   for(let i=0;i<given.length;i++)await addTx({type:'OUT',code:given[i].code,qty:given[i].qty,machine:r.machine,note:(r.src==='TC'?'Thay dao · ':'')+'Yêu cầu của '+r.by,reqId:r.id},'out_'+r.id+'_'+given[i].code);
-  await db.doc('inv_req/'+r.id).update({status:'DONE',given,handler:who(),handlerId:myId||null,doneAt:Date.now(),scanned:true});stopCam();closeModal();toast('Đã xuất kho.')}}
+  const bq=$('#bq')?Math.round(+$('#bq').value):0,bs=$('#bs')?$('#bs').value:'',back=(bq>0||bs)?{qty:bq>0?bq:0,status:bs}:null;
+  await db.doc('inv_req/'+r.id).update({status:'DONE',given,...(back?{back}:{}),handler:who(),handlerId:myId||null,doneAt:Date.now(),scanned:mbox._ok.size===r.lines.length});stopCam();closeModal();toast('Đã xuất kho.')}}
 let cam=null;
 function stopCam(){if(cam){cam.stop=true;try{cam.stream.getTracks().forEach(t=>t.stop())}catch(e){}cam=null}['#cv','#hcv'].forEach(q=>{const v=document.querySelector(q);if(v){try{v.srcObject=null}catch(e){}v.hidden=true}})}
 async function startCam(onCode,msg,vsel){
@@ -1253,6 +1329,42 @@ function rejModal(id){
  openModal(`<h3>Từ chối yêu cầu</h3><label class="fld">Lý do<input id="rj" maxlength="80"></label><div class="err" id="er"></div><div class="row"><button class="btn" id="mc">Huỷ</button><button class="btn danger" id="mok">Từ chối</button></div>`);
  $('#mc').onclick=closeModal;$('#mok').onclick=async()=>{const n=($('#rj').value||'').trim();if(!n){$('#er').textContent='Ghi lý do.';return}if(!needWho())return;
   await db.doc('inv_req/'+id).update({status:'REJ',note:n,handler:who(),handlerId:myId||null,doneAt:Date.now()});closeModal()}}
+/* ---------- BÁO CÁO KHO: tổng thể + theo nhóm + cảnh báo + tiêu hao theo máy/model ---------- */
+S.rf='';S.rt='';S.rg='';S.rp='m';
+function repRange(){const t=todayStr();let f=S.rf,e=S.rt;if(!dayNum(f)&&dayNum(f)!==0)f=t.slice(0,8)+'01';if(!dayNum(e)&&dayNum(e)!==0)e=t;if(dayNum(f)>dayNum(e)){const x=f;f=e;e=x}
+ const a=new Date(f+'T00:00:00').getTime(),b=new Date(e+'T00:00:00').getTime()+864e5;return{f,e,a,b}}
+function repCalc(){
+ const R=repRange(),o={};Object.keys(S.items).forEach(k=>o[k]={op:0,in:0,out:0,adj:0,n:0});
+ S.tx.forEach(t=>{const x=o[t.code]||(o[t.code]={op:0,in:0,out:0,adj:0,n:0}),sg=t.type==='IN'?t.qty:t.type==='OUT'?-t.qty:t.type==='ADJ'?t.qty:0;
+  if(t.type==='USE')return;if(t.at>=R.b)return;
+  if(t.at<R.a){x.op+=sg;return}
+  x.n++;if(t.type==='IN')x.in+=t.qty;else if(t.type==='OUT')x.out+=t.qty;else if(t.type==='ADJ')x.adj+=t.qty});
+ for(const k in o)o[k].cl=o[k].op+o[k].in-o[k].out+o[k].adj;return{R,o}}
+function invRep(){
+ const{R,o}=repCalc(),P=k=>+S.items[k]?.price||0,ks=Object.keys(S.items).sort(natural),G={};
+ let T={n:ks.length,op:0,inV:0,outV:0,adjV:0,clV:0,inQ:0,outQ:0};
+ ks.forEach(k=>{const it=S.items[k],x=o[k],g=it.grp||'Khác',a=G[g]||(G[g]={n:0,op:0,in:0,out:0,adj:0,cl:0,clV:0,outV:0,inV:0,items:[]});
+  a.n++;a.op+=x.op;a.in+=x.in;a.out+=x.out;a.adj+=x.adj;a.cl+=x.cl;a.clV+=x.cl*P(k);a.outV+=x.out*P(k);a.inV+=x.in*P(k);a.items.push(k);
+  T.op+=x.op*P(k);T.inV+=x.in*P(k);T.outV+=x.out*P(k);T.adjV+=x.adj*P(k);T.clV+=x.cl*P(k);T.inQ+=x.in;T.outQ+=x.out});
+ const hết=ks.filter(k=>o[k].cl<=0),thấp=ks.filter(k=>o[k].cl>0&&o[k].cl<=(+S.items[k].min||0)),đứng=ks.filter(k=>o[k].cl>0&&!o[k].n);
+ const chip=(a,k,n)=>`<button class="chip ${S.rp===k?'on':''}" data-a="${a}" data-k="${k}">${n}</button>`;
+ const lst=(arr,f,more)=>arr.length?arr.slice(0,8).map(f).join('')+(arr.length>8?`<div class="mute">… và ${arr.length-8} mã nữa</div>`:''):'<div class="mute">Không có.</div>';
+ const row=k=>`<div class="hrow2" data-a="kitem" data-k="${esc(k)}" style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid var(--line,#eee)"><span><b>${esc(k)}</b> ${esc(itemName(k))}</span><span class="n">${o[k].cl}${+S.items[k].min?' / min '+S.items[k].min:''}</span></div>`;
+ // tiêu hao theo máy và model (phiếu xuất có ghi máy trong kỳ)
+ const rq={};S.reqs.forEach(r=>rq[r.id]=r);const byM={},byD={};let uV=0;
+ S.tx.filter(t=>t.type==='OUT'&&t.machine&&t.at>=R.a&&t.at<R.b).forEach(t=>{const v=t.qty*(t.price||P(t.code)),r=rq[t.reqId],md=r&&r.src==='TC'&&r.model?(r.modelName||ml(r.model)):'(không gắn model)';uV+=v;
+  const m=byM[t.machine]||(byM[t.machine]={n:0,v:0});m.n+=t.qty;m.v+=v;const d=byD[md]||(byD[md]={n:0,v:0,ms:{}});d.n+=t.qty;d.v+=v;d.ms[t.machine]=1});
+ const srt=O=>Object.entries(O).sort((a,b)=>b[1].v-a[1].v||b[1].n-a[1].n);
+ const gTab=Object.entries(G).sort((a,b)=>b[1].clV-a[1].clV).map(([g,a])=>`<tr data-a="rg" data-k="${esc(g)}" style="cursor:pointer"><td><b>${esc(g)}</b> <span class="mute">${a.n} mã</span></td><td class="n">${a.op}</td><td class="n">${a.in}</td><td class="n">${a.out}</td><td class="n">${a.adj>0?'+':''}${a.adj}</td><td class="n"><b>${a.cl}</b></td><td class="n">${money(a.clV)}</td></tr>`
+  +(S.rg===g?`<tr><td colspan="7" style="padding:0 0 6px"><table style="width:100%;background:var(--bg2,#f7f7f7)"><tr><th>Mã / tên</th><th class="n">Đầu</th><th class="n">Nhập</th><th class="n">Xuất</th><th class="n">Cuối</th><th class="n">Giá trị</th></tr>${a.items.map(k=>`<tr data-a="kitem" data-k="${esc(k)}"><td><b>${esc(k)}</b> ${esc(itemName(k))}</td><td class="n">${o[k].op}</td><td class="n">${o[k].in}</td><td class="n">${o[k].out}</td><td class="n">${o[k].cl}</td><td class="n">${money(o[k].cl*P(k))}</td></tr>`).join('')}</table></td></tr>`:'')).join('');
+ return`<div class="chips" style="padding:0 0 6px!important">${chip('rp','m','Tháng này')}${chip('rp','l','Tháng trước')}${chip('rp','30','30 ngày')}${chip('rp','all','Tất cả')}</div>
+ <div class="row tight" style="margin-bottom:8px"><label class="fld" style="flex:1">Từ ngày<input id="rpf" type="date" value="${R.f}"></label><label class="fld" style="flex:1">Đến ngày<input id="rpt" type="date" value="${R.e}"></label></div>
+ <h2>Tổng quan</h2><div class="kpis4"><div class="kpi big"><div class="kl">Giá trị tồn cuối kỳ</div><div class="kpv">${money(T.clV)}</div><div class="ks">${T.n} mã · đầu kỳ ${money(T.op)}</div></div><div class="kpi big"><div class="kl">Nhập trong kỳ</div><div class="kpv">${money(T.inV)}</div><div class="ks">${T.inQ} cái</div></div><div class="kpi big"><div class="kl">Xuất trong kỳ</div><div class="kpv">${money(T.outV)}</div><div class="ks">${T.outQ} cái</div></div><div class="kpi big"><div class="kl">Điều chỉnh (kiểm kê)</div><div class="kpv">${T.adjV>0?'+':''}${money(T.adjV)}</div><div class="ks">giá trị ròng</div></div></div>
+ <h2>Theo nhóm vật tư</h2><div class="card scroll" style="padding:4px 8px"><table><tr><th>Nhóm</th><th class="n">Đầu</th><th class="n">Nhập</th><th class="n">Xuất</th><th class="n">ĐC</th><th class="n">Cuối</th><th class="n">Giá trị</th></tr>${gTab||'<tr><td colspan="7" class="mute">Chưa có vật tư.</td></tr>'}</table></div><p class="mute">Bấm vào một nhóm để xem từng mã. Số lượng cộng theo cái, giá trị = số lượng × đơn giá trong danh mục.</p>
+ <h2>Cảnh báo tồn (cuối kỳ)</h2><div class="card"><b style="color:var(--stop,#c0392b)">Hết hàng (${hết.length})</b>${lst(hết,row)}<div style="height:8px"></div><b style="color:var(--warn,#b7791f)">Dưới tồn tối thiểu (${thấp.length})</b>${lst(thấp,row)}<div style="height:8px"></div><b>Không xuất/nhập trong kỳ (${đứng.length})</b>${lst(đứng,row)}</div>
+ <h2>Tiêu hao theo máy</h2><div class="card scroll" style="padding:4px 8px"><table><tr><th>Máy</th><th class="n">Số lượng</th><th class="n">Chi phí</th></tr>${srt(byM).map(([m,x])=>`<tr><td><b>${esc(dispName(m))}</b></td><td class="n">${x.n}</td><td class="n">${money(x.v)}</td></tr>`).join('')||'<tr><td colspan="3" class="mute">Chưa có phiếu xuất ghi máy trong kỳ.</td></tr>'}</table></div>
+ <h2>Tiêu hao theo model</h2><div class="card scroll" style="padding:4px 8px"><table><tr><th>Model</th><th class="n">Số máy</th><th class="n">Số lượng</th><th class="n">Chi phí</th></tr>${srt(byD).map(([m,x])=>`<tr><td><b>${esc(m)}</b></td><td class="n">${Object.keys(x.ms).length}</td><td class="n">${x.n}</td><td class="n">${money(x.v)}</td></tr>`).join('')||'<tr><td colspan="4" class="mute">Chưa có dữ liệu.</td></tr>'}</table></div>
+ <p class="mute">Model chỉ biết với phiếu xuất sinh từ yêu cầu thay dao (app ghi model đang chạy lúc thay). Xuất trực tiếp tại kho không gắn model nên vào dòng "(không gắn model)". Tổng chi phí xuất có ghi máy: ${money(uV)}.</p>`}
 function invUse(){
  const since=S.kp?Date.now()-S.kp*864e5:0,use=S.tx.filter(t=>t.type==='OUT'&&t.machine&&t.at>=since),byM={},byI={};let tot=0;
  use.forEach(t=>{const v=t.qty*(t.price||+S.items[t.code]?.price||0);tot+=v;const m=byM[t.machine||'?']||(byM[t.machine||'?']={n:0,v:0});m.n+=t.qty;m.v+=v;const i=byI[t.code]||(byI[t.code]={n:0,v:0});i.n+=t.qty;i.v+=v});
@@ -1284,7 +1396,7 @@ async function saveCat(){
   const seen=new Set();out.forEach(o=>{if(seen.has(o.code))throw new Error('Mã trùng: '+o.code);seen.add(o.code)});
   let n=0;for(const o of out){const old=S.items[o.code];if(old&&['name','grp','spec','unit','barcode','min','price'].every(k=>old[k]==o[k]))continue;await db.doc('inv_items/'+o.code).set(o);n++}
   toast('Đã lưu '+n+' mã thay đổi.')}catch(e){er.textContent=e.message}}
-async function doIn(code,qty,note){if(!S.items[code])throw new Error('Mã không có trong danh mục: '+code);if(!(qty>0)||!Number.isInteger(qty))throw new Error('Số lượng phải là số nguyên > 0: '+code);await addTx({type:'IN',code,qty,note})}
+async function doIn(code,qty,note,memo){if(kkOn())throw new Error('Đang kiểm kê, tạm dừng nhập kho.');if(!S.items[code])throw new Error('Mã không có trong danh mục: '+code);if(!(qty>0)||!Number.isInteger(qty))throw new Error('Số lượng phải là số nguyên > 0: '+code);await addTx(memo?{type:'IN',code,qty,note,memo}:{type:'IN',code,qty,note})}
 document.addEventListener('input',e=>{const el=e.target;
  if(el.id==='ksearch'){S.kq=el.value;const b=$('#klist');if(b)b.innerHTML=stockRows()}
  if(el.id==='khsearch'){S.kq=el.value;const b=$('#khlist');if(b)b.innerHTML=histRows()}});
@@ -1305,6 +1417,10 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-a]')
   if(a==='kg'){S.kg=t.dataset.k;if(t.dataset.go){S.kho=t.dataset.go;S.kq=''}rr();return}
   if(a==='kh'){S.kh=t.dataset.k;rr();return}
   if(a==='kp'){S.kp=+t.dataset.k;rr();return}
+  if(a==='rg'){S.rg=S.rg===t.dataset.k?'':t.dataset.k;rr();return}
+  if(a==='kitem'){itemModal(t.dataset.k);return}
+  if(a==='rp'){const k=t.dataset.k,n=new Date(),y=n.getFullYear(),m=n.getMonth();S.rp=k;
+   if(k==='m'){S.rf=fmtDate(new Date(y,m,1));S.rt=todayStr()}else if(k==='l'){S.rf=fmtDate(new Date(y,m-1,1));S.rt=fmtDate(new Date(y,m,0))}else if(k==='30'){S.rf=addDays(todayStr(),-29);S.rt=todayStr()}else{S.rf='2000-01-01';S.rt=todayStr()}rr();return}
   if(a==='item'){itemModal(t.dataset.c);return}
   if(a==='kcsv'){const x=kCsv();try{await navigator.clipboard.writeText(x);toast('Đã copy, dán vào Excel.')}catch(_){$('#kcsvout').innerHTML=`<textarea readonly>${esc(x)}</textarea>`}return}
   if(!needWho())return;
@@ -1315,14 +1431,14 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-a]')
   if(a==='givereq'){if(!isKeeper()){toast('Chỉ thủ kho được xác nhận xuất.');return}giveModal(t.dataset.id);return}
   if(a==='rejreq'){if(!isKeeper()){toast('Chỉ thủ kho được từ chối.');return}rejModal(t.dataset.id);return}
   if(!isKeeper()){toast('Chỉ thủ kho được thực hiện thao tác này.');return}
-  if(a==='tplapply'){if(!isAdmin){toast('Chỉ admin được nạp file.');return}const r=window._tpl;if(!r||r.errs.length){toast('Chưa có dữ liệu hợp lệ để nạp.');return}t.disabled=true;
+  if(a==='tplapply'){if(kkBlock())return;if(!isAdmin){toast('Chỉ admin được nạp file.');return}const r=window._tpl;if(!r||r.errs.length){toast('Chưa có dữ liệu hợp lệ để nạp.');return}t.disabled=true;
   if(a==='mcdl'){if(!window.XLSX){toast('Chưa tải được thư viện Excel.');return}mcDownload();return}
   if(a==='mcapply'){if(!isAdmin){toast('Chỉ admin được cập nhật.');return}const r=window._mc;if(!r||r.errs.length){toast('Chưa có dữ liệu hợp lệ.');return}t.disabled=true;
    try{await applyCatalog(r);window._mc=null;$('#mcout').innerHTML='<div class="banner">Đã cập nhật danh mục máy.</div>';toast('Đã cập nhật danh mục máy.')}catch(x){t.disabled=false;$('#mcout').innerHTML='<div class="err">Lỗi ghi: '+esc(x.message||x.code||String(x))+'. Bấm lại để thử lại.</div>'}return}
    try{const n=await applyTemplate(r,(i,m)=>{$('#tplout').innerHTML='<div class="banner">Đang nạp '+i+'/'+m+'… đừng đóng trang.</div>'});window._tpl=null;$('#tplout').innerHTML='<div class="banner">Đã nạp xong.</div>';toast('Đã nạp dữ liệu từ file Excel.')}catch(x){t.disabled=false;$('#tplout').innerHTML='<div class="err">Nạp bị dừng giữa chừng: '+esc(x.message||x.code||String(x))+'. Bấm Nạp lại: phần đã nạp không bị nhập đôi.</div>'+'<div class="row"><button class="btn primary" data-a="tplapply">Nạp lại</button></div>'}return}
   if(a==='savecat'){await saveCat();return}
   if(a==='doin'){const er=$('#er');er.textContent='';const c=resolveItem($('#ic').value),q=+$('#iq').value;if(!c){er.textContent='Chọn mã vật tư có trong danh mục.';return}
-   try{const po=($('#in').value||'').trim();await doIn(c,q,po);S.lastPo=po;$('#ic').value='';$('#iq').value='';$('#iname').textContent='';toast('Đã nhập '+q+' × '+c)}catch(x){er.textContent=x.message}return}
+   try{const po=($('#in').value||'').trim();await doIn(c,q,po,($('#imemo').value||'').trim());S.lastPo=po;$('#imemo').value='';$('#ic').value='';$('#iq').value='';$('#iname').textContent='';toast('Đã nhập '+q+' × '+c)}catch(x){er.textContent=x.message}return}
   if(a==='iscan'){startCam(val=>{const k=resolveItem(val);if(k){$('#ic').value=k;$('#ic').dispatchEvent(new Event('input',{bubbles:true}));stopCam();$('#sm').textContent=''}else $('#sm').textContent='Mã "'+String(val).slice(0,30)+'" không có trong danh mục.'},$('#sm'));return}
   if(a==='doinbulk'){const er=$('#er2');er.textContent='';const rows=parseRows($('#ib').value);if(!rows.length){er.textContent='Chưa có dòng nào.';return}
    try{rows.forEach(p=>{if(!S.items[p[0]])throw new Error('Mã không có trong danh mục: '+p[0]);if(!(Number.isInteger(+p[1])&&+p[1]>0))throw new Error('Số lượng sai ở mã '+p[0]+': '+p[1])});
@@ -1339,7 +1455,7 @@ const deptOf=v=>{v=String(v||'').trim().toLowerCase();return v==='sl'||v==='sả
 function catalogSheets(){
  const cfg=S.cfg,gn=(dept,m)=>(cfg.groups.find(g=>(g.dept||'SL')===dept&&(g.machines||[]).includes(m))||{}).name||'';
  const op=new Set(cfg.op1||[]);
- const may=[['Mã máy','Loại máy',...GCOL.map(x=>x[1]),'OP1 (x)','Sản phẩm (Book1)']].concat(Object.keys(cfg.machines||{}).sort(natural).map(m=>{const o=cfg.machines[m],k0=o.k||gn('KT',m),s0=o.s||gn('SL',m);return[m,o.t||'',o.kd??k0,o.kn??k0,o.sd??s0,o.sn??s0,op.has(m)?'x':'',(o.p||[]).join('; ')]}));
+ const may=[['Mã máy','Loại máy',...GCOL.map(x=>x[1]),'OP1 (x)']].concat(Object.keys(cfg.machines||{}).sort(natural).map(m=>{const o=cfg.machines[m],k0=o.k||gn('KT',m),s0=o.s||gn('SL',m);return[m,o.t||'',o.kd??k0,o.kn??k0,o.sd??s0,o.sn??s0,op.has(m)?'x':'']}));
  const md=[['Mã hàng (model)','Mã dao','Tên dao','Tuổi thọ chuẩn (pcs)','Tên hàng']];
  (cfg.models||[]).forEach(m=>{if(!(m.tools||[]).length)md.push([m.name,'','','',m.title||'']);(m.tools||[]).forEach(t=>md.push([m.name,t.code,t.name||'',t.life,m.title||'']))});
  return[['DM_May',may],['Model_Dao',md]]}
@@ -1354,7 +1470,7 @@ function parseCatalog(wb){
   else if(!wb2.Sheets.Model_Dao&&hdr(ws,'Mã hàng (model)')){wb2.Sheets.Model_Dao=ws;names.md=n}
   else if(!names.pt&&hdr(ws,'Tên nhóm')){names.pt=n}});
  const res=parseTemplate(wb2);res.managers=[];res.hasOp1=false;res.names=names;
- if(names.may){const h=hdr(wb2.Sheets.DM_May,'Mã máy');res.hasOp1=h.includes('OP1 (x)');res.hasProd=h.includes('Sản phẩm (Book1)');}
+ if(names.may){const h=hdr(wb2.Sheets.DM_May,'Mã máy');res.hasOp1=h.includes('OP1 (x)');}
  if(names.pt){const A=XLSX.utils.sheet_to_json(wb.Sheets[names.pt],{header:1,defval:''});const hi=A.findIndex(r=>r.some(x=>T(x)==='Tên nhóm'));const H=A[hi].map(T);
   const ci=H.findIndex(x=>/^Bộ phận/.test(x)),cn=H.indexOf('Tên nhóm'),cm=H.findIndex(x=>/^Người phụ trách/.test(x));
   if(cm<0)res.errs.push('PhuTrach: thiếu cột "Người phụ trách"');
@@ -1395,11 +1511,11 @@ document.addEventListener('change',async e=>{
  try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array'}),res=parseCatalog(wb);window._mc=res;const cfg=S.cfg,L=[];
   const gOf=(d,m)=>((cfg.groups||[]).find(g=>(g.dept||'SL')===d&&(g.machines||[]).includes(m))||{}).name||'';
   const ms=Object.keys(res.machines);
-  if(ms.length){const nw=ms.filter(m=>!(cfg.machines||{})[m]),ch=ms.filter(m=>{const o=(cfg.machines||{})[m];return o&&(o.t!==res.machines[m].t||GCOL.some(([k])=>(o[k]||'')!==(res.machines[m][k]||''))||(res.hasProd&&JSON.stringify(o.p||[])!==JSON.stringify(res.machines[m].p||[])))});
+  if(ms.length){const nw=ms.filter(m=>!(cfg.machines||{})[m]),ch=ms.filter(m=>{const o=(cfg.machines||{})[m];return o&&(o.t!==res.machines[m].t||GCOL.some(([k])=>(o[k]||'')!==(res.machines[m][k]||''))||(o.p&&o.p.length))});
    const mv=ms.filter(m=>{const o=(cfg.machines||{})[m];return o&&GCOL.some(([k])=>o[k]!==undefined&&o[k]!==(res.machines[m][k]||'')&&res.machines[m][k]!==undefined)});
    L.push('Máy trong file: '+ms.length+' ('+nw.length+' mới, '+ch.length+' đổi thông tin, '+mv.length+' chuyển nhóm)'+(mv.length?': '+mv.slice(0,8).join(', ')+(mv.length>8?'…':''):''));
    const keep=Object.keys(cfg.machines||{}).filter(m=>!res.machines[m]).length;if(keep)L.push('Giữ nguyên '+keep+' máy không có trong file');
-   if(res.hasOp1)L.push('Máy OP1 trong file: '+res.op1.length);if(res.hasProd)L.push('Máy có sản phẩm: '+ms.filter(m=>(res.machines[m].p||[]).length).length+'/'+ms.length);}
+   if(res.hasOp1)L.push('Máy OP1 trong file: '+res.op1.length);}
   res.managers.forEach(x=>{const g=(cfg.groups||[]).find(y=>(y.dept||'SL')===x.dept&&y.name===x.name);if(!g)L.push('Nhóm mới: '+x.dept+' '+x.name+(x.manager?' - '+x.manager:''));else if((g.manager||'')!==x.manager)L.push(x.dept+' '+x.name+': '+(g.manager||'(trống)')+' → '+(x.manager||'(trống)'))});
   const mo=Object.keys(res.models);if(mo.length){const nw=mo.filter(n=>!(cfg.models||[]).some(m=>m.name===n)),ch=mo.filter(n=>{const m=(cfg.models||[]).find(x=>x.name===n);return m&&JSON.stringify(m.tools)!==JSON.stringify(res.models[n].tools)});L.push('Model: '+mo.length+' ('+nw.length+' mới, '+ch.length+' đổi dao)')}
   out.innerHTML=(L.map(x=>'<div>'+esc(x)+'</div>').join('')||'<div class="mute">Không có thay đổi nào.</div>')+(res.errs.length?`<div class="err">Có ${res.errs.length} lỗi, sửa file rồi chọn lại:<br>${res.errs.slice(0,10).map(esc).join('<br>')}</div>`:(L.length?'<div class="row"><button class="btn primary" data-a="mcapply">Áp dụng cập nhật</button></div>':''))
@@ -1421,14 +1537,17 @@ const IO_DL={
  grp(){const rows=ioLines('cg').map(l=>{let p=l.split('|').map(x=>x.trim());if(p.length===3)p=['SL',...p];return[p[0]||'',p[1]||'',p[2]||'',p[3]||'']});
   ioSave([['Nhom_PhuTrach',[['Bộ phận (SL/KT)','Tên nhóm','Người phụ trách','Máy (cách nhau dấu phẩy)'],...rows],[14,28,24,70]],ioGuide(['Mỗi dòng một nhóm. Bộ phận: SL = nhóm sản lượng, KT = nhóm kỹ thuật.','Máy: mã máy cách nhau dấu phẩy, ví dụ MC-033, MC-034. Mã máy chỉ gồm chữ, số, - và _.','Điền xong chọn Tải lên ở mục Nhóm phụ trách, kiểm tra rồi bấm Lưu cài đặt.'])],'MCT_NhomPhuTrach')},
  mod(){const rows=[];ioLines('cm').forEach(l=>{const p=l.split('|').map(x=>x.trim()),tl=(p[1]||'').split(',').map(x=>x.trim()).filter(Boolean);
-   if(!tl.length)rows.push([p[0]||'','','','',p[3]||'']);tl.forEach(t=>{const q=t.split(':').map(x=>x.trim());rows.push([p[0]||'',q[0]||'',q[1]||'',q[2]===undefined?'':(isNaN(+q[2])?q[2]:+q[2]),p[3]||''])})});
-  ioSave([['Model_Dao',[['Mã hàng (model)','Mã dao','Tên dao','Tuổi thọ chuẩn (pcs)','Tên hàng'],...rows],[30,14,30,20,34]],ioGuide(['Mỗi dòng một dao của một model: lặp lại mã hàng cho từng dao.','Tuổi thọ chuẩn là số lớn hơn 0. Tên hàng điền một lần ở dòng đầu của model cũng được.','Điền xong chọn Tải lên ở mục Model và dao, kiểm tra rồi bấm Lưu cài đặt.'])],'MCT_ModelDao')},
+   if(!tl.length)rows.push([p[0]||'','','','',p[3]||'']);tl.forEach(t=>{const q=t.split(':').map(x=>x.trim());rows.push([p[0]||'',q[0]||'',q[1]||itemName(q[0]),q[2]===undefined?'':(isNaN(+q[2])?q[2]:+q[2]),p[3]||''])})});
+  ioSave([['Model_Dao',[['Mã hàng (model)','Code','Part name','Tuổi thọ chuẩn (pcs)','Tên hàng'],...rows],[30,22,40,20,34]],ioGuide(['Mỗi dòng một dao của một model: lặp lại mã hàng cho từng dao.','Tuổi thọ chuẩn là số lớn hơn 0. Tên hàng điền một lần ở dòng đầu của model cũng được.','Điền xong chọn Tải lên ở mục Model và dao, kiểm tra rồi bấm Lưu cài đặt.'])],'MCT_ModelDao')},
  mch(){const rows=ioLines('cmm').map(l=>{const p=l.split(/\s*\|\s*|\t/).map(x=>x.trim());return[p[0]||'',p[1]||'',p[2]||'',p[3]||'',p[4]||'',p[5]||'',p[6]||'',p.slice(7).join('; ')]});
-  ioSave([['DM_May',[['Mã máy','Loại máy',...GCOL.map(x=>x[1]),'OP1 (x)','Sản phẩm (Book1)'],...rows],[14,12,22,22,22,22,9,50]],ioGuide(['Mỗi dòng một máy. Tên nhóm cũng là tên người phụ trách.','OP1: ghi x nếu máy chạy OP1 (không nhập sản lượng). Sản phẩm: nhiều sản phẩm cách nhau dấu ;','Điền xong chọn Tải lên ở mục Danh mục máy, kiểm tra rồi bấm Lưu cài đặt.'])],'MCT_DanhMucMay')},
+  ioSave([['DM_May',[['Mã máy','Loại máy',...GCOL.map(x=>x[1]),'OP1 (x)'],...rows],[14,12,22,22,22,22,9]],ioGuide(['Mỗi dòng một máy. Tên nhóm cũng là tên người phụ trách.','OP1: ghi x nếu máy chạy OP1 (không nhập sản lượng).','Điền xong chọn Tải lên ở mục Danh mục máy, kiểm tra rồi bấm Lưu cài đặt.'])],'MCT_DanhMucMay')},
  mem(){const rows=[];memKeys().forEach(g=>{const ids=S.cfg.members?.[g.dept+'|'+g.name]||[];if(!ids.length)rows.push([g.dept,g.name,'']);ids.forEach(id=>rows.push([g.dept,g.name,id]))});
   ioSave([['NguoiPhuTrach',[['Bộ phận (SL/KT/KHO)','Tên nhóm','Mã nhân viên'],...rows],[18,30,18]],ioGuide(['Mỗi dòng một người: bộ phận, tên nhóm (đúng như trong Nhóm phụ trách), mã nhân viên.','Nhóm nào có trong file thì danh sách của nhóm đó được thay bằng danh sách trong file; nhóm không có trong file giữ nguyên.','Muốn xoá một người: xoá dòng của người đó. Nhóm chưa có ai để trống ô Mã nhân viên.'])],'MCT_NguoiPhuTrach')},
- mes(){const A=S.cfg.assign||{},rows=[];['D','N'].forEach(k=>{if(!A[k])return;Object.keys(A[k].map||{}).sort(natural).forEach(m=>(A[k].map[m]||[]).forEach(x=>rows.push([k==='D'?'Ngày':'Đêm',A[k].day||'',m,x.part||'',x.name||''])))});
-  ioSave([['MES_May_MaHang',[['Ca','Ngày làm việc','Máy','Mã hàng (Part No)','Tên hàng'],...rows],[8,16,16,34,40]]],'MCT_MES_DangNap')},
+ mes(){const A=S.cfg.assign||{},c=S.cfg,op=new Set(c.op1||[]),mc=c.machines||{},names=[...new Set([...Object.keys(mc),...['D','N'].flatMap(k=>Object.keys((A[k]||{}).map||{}))])].sort(natural),rows=[];
+  names.forEach(m=>{const o=mc[m]||{},inf=[o.t||'',o.kd??o.k??'',o.kn??o.k??'',o.sd??o.s??'',o.sn??o.s??'',op.has(m)?'x':''],L=[];
+   ['D','N'].forEach((k,ki)=>((A[k]||{}).map||{})[m]&&A[k].map[m].forEach(x=>L.push([A[k].day?+String(A[k].day).replace(/-/g,''):'',m,x.w||'',ki+1,x.l||'',x.part||'',x.name||''])));
+   (L.length?L:[['',m,'','','','','']]).forEach(l=>rows.push(l.concat(inf)))});
+  ioSave([['DM_May',[['Working Day','Equip No','Worker ID','Work Part ( 1: Day, 2: Night )','Line Code ( MCT Line )','Part No','ITEM NM','Loại máy',...GCOL.map(x=>x[1]),'OP1 (x)'],...rows],[12,14,11,14,14,16,34,10,16,16,16,16,8]]],'MCT_DM_May')},
  mc(){mcDownload()},
  tpl(){ioSave([['DM_VatTu',[['Mã vật tư','Tên','Nhóm','Quy cách','ĐVT','Barcode','Tồn tối thiểu','Đơn giá (VND)','Tồn kho']],[16,34,18,18,8,16,14,14,10]],['NhapKho',[['Mã vật tư','Số lượng','Số phiếu / NCC']],[16,12,24]],...catalogSheets(),ioGuide(['DM_VatTu: danh mục vật tư. Nhóm: '+INV_GROUPS.join(', ')+'. Tồn kho = tồn đầu kỳ (số nguyên). Mã vật tư chỉ gồm chữ, số, - _ .','NhapKho: mỗi dòng một lần nhập kho (mã vật tư phải có trong DM_VatTu hoặc đã có trong kho). Số lượng là số nguyên lớn hơn 0.','Model_Dao, DM_May: đang là dữ liệu hiện tại, sửa rồi nạp lại. Sheet nào không cần nạp thì để trống hoặc xoá.','Điền xong chọn Tải lên ở mục này.'])],'MCT_Database_Form')}};
 const ioRows=(wb,pref,first)=>{const nm=wb.SheetNames.includes(pref)?pref:wb.SheetNames[0],A=XLSX.utils.sheet_to_json(wb.Sheets[nm],{header:1,defval:''});
@@ -1444,7 +1563,7 @@ const IO_UP={
    const ms=String(r[3]==null?'':r[3]).split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean),bad=ms.find(x=>!/^[A-Za-z0-9_\-]+$/.test(x));if(bad)return er.push('Dòng '+n+': mã máy chỉ gồm chữ, số, - _ ('+bad+')');
    L.push([d,nm,ioT(r[2]),ms.join(',')].join(' | '))});ioFill(out,'cg',L,er,'nhóm')},
  mod(wb,out){const M={},ord=[],er=[];ioRows(wb,'Model_Dao','mã hàng').forEach(({r,n})=>{const nm=ioT(r[0]);if(!nm)return er.push('Dòng '+n+': thiếu mã hàng');const o=M[nm]||(M[nm]={title:'',tools:[]});if(!ord.includes(nm))ord.push(nm);if(!o.title)o.title=ioT(r[4]).slice(0,80);
-   const c=ioC(r[1]);if(!c)return;const life=+r[3];if(!(life>0))return er.push('Dòng '+n+': tuổi thọ chuẩn của dao '+c+' phải là số > 0');if(o.tools.some(t=>t.c===c))return er.push('Dòng '+n+': dao '+c+' bị trùng trong model '+nm);o.tools.push({c,n:ioC(r[2]),l:life})});
+   const c=ioC(r[1]).replace(/\s+/g,'_');if(!c)return;const life=+r[3];if(!(life>0))return er.push('Dòng '+n+': tuổi thọ chuẩn của '+c+' phải là số > 0');if(o.tools.some(t=>t.c===c))return er.push('Dòng '+n+': Code '+c+' bị trùng trong model '+nm);o.tools.push({c,n:ioC(r[2])||itemName(c),l:life})});
   ioFill(out,'cm',ord.map(nm=>nm+' | '+M[nm].tools.map(t=>t.c+':'+t.n+':'+t.l).join(', ')+' | 0 máy | '+M[nm].title),er,'model')},
  mch(wb,out){const L=[],er=[],seen=new Set();ioRows(wb,'DM_May','mã máy').forEach(({r,n})=>{const c=ioT(r[0]);if(!c)return;if(!/^[A-Za-z0-9_\-]+$/.test(c))return er.push('Dòng '+n+': mã máy chỉ gồm chữ, số, - _ ('+c+')');if(seen.has(c))return er.push('Dòng '+n+': mã máy trùng '+c);seen.add(c);
    L.push([c,ioT(r[1]),ioT(r[2]),ioT(r[3]),ioT(r[4]),ioT(r[5]),/^(x|1|true|op1)$/i.test(ioT(r[6]))?'x':'',ioT(String(r[7]==null?'':r[7]).replace(/\|/g,'/'))].join(' | '))});ioFill(out,'cmm',L,er,'máy')},
@@ -1462,18 +1581,18 @@ IO_DL.prod=function(){
  const c=S.cfg,op=new Set(c.op1||[]),nat=(a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true});
  const gr=(c.groups||[]).map(g=>[g.dept||'SL',g.name,g.manager||'',(g.machines||[]).join(',')]);
  const md=[];[...(c.models||[])].sort((a,b)=>nat(a.name,b.name)).forEach(m=>{const t=m.tools||[];if(!t.length)md.push([m.name,'','','',m.title||'']);t.forEach((x,i)=>md.push([m.name,x.code,x.name,x.life,i===0?(m.title||''):'']))});
- const mc=Object.keys(c.machines||{}).sort(nat).map(k=>{const o=c.machines[k];return[k,o.t||'',o.kd??o.k??'',o.kn??o.k??'',o.sd??o.s??'',o.sn??o.s??'',op.has(k)?'x':'',(o.p||[]).join('; ')]});
+ const mc=Object.keys(c.machines||{}).sort(nat).map(k=>{const o=c.machines[k];return[k,o.t||'',o.kd??o.k??'',o.kn??o.k??'',o.sd??o.s??'',o.sn??o.s??'',op.has(k)?'x':'']});
  const mb=[];(c.groups||[]).forEach(g=>{const d=g.dept||'SL',ids=c.members?.[d+'|'+g.name]||[];if(!ids.length)mb.push([d,g.name,'']);ids.forEach(id=>mb.push([d,g.name,id]))});
  ioSave([
   ['Nhom_PhuTrach',[['Bộ phận (SL/KT)','Tên nhóm','Người phụ trách','Máy (cách nhau dấu phẩy)'],...gr],[14,28,24,70]],
   ['Model_Dao',[['Mã hàng (model)','Mã dao','Tên dao','Tuổi thọ chuẩn (pcs)','Tên hàng'],...md],[30,14,30,20,34]],
-  ['DM_May',[['Mã máy','Loại máy',...GCOL.map(x=>x[1]),'OP1 (x)','Sản phẩm (Book1)'],...mc],[14,12,22,22,22,22,9,50]],
+  ['DM_May',[['Mã máy','Loại máy',...GCOL.map(x=>x[1]),'OP1 (x)'],...mc],[14,12,22,22,22,22,9]],
   ['NguoiPhuTrach',[['Bộ phận (SL/KT)','Tên nhóm','Mã nhân viên'],...mb],[18,30,18]],
   ioGuide(['FILE SẢN XUẤT: 4 sheet, sheet nào không cần sửa thì để nguyên hoặc xoá khỏi file. Không đổi tên sheet và dòng tiêu đề.',
    'App chỉ THÊM và SỬA. Nhóm, model, máy không có trong file thì giữ nguyên.',
    'Nhom_PhuTrach: mỗi dòng một nhóm (SL hoặc KT). Nhóm đã có thì người phụ trách và danh sách máy được thay bằng nội dung file (ô người phụ trách để trống thì giữ nguyên). Mã máy chỉ gồm chữ, số, - _.',
    'Model_Dao: mỗi dòng một dao, lặp lại mã hàng cho từng dao. Tuổi thọ là số > 0. Model đã có thì danh sách dao được thay bằng file; model chỉ có mã hàng mà không có dao thì giữ dao cũ.',
-   'DM_May: mỗi dòng một máy. Tên nhóm phải trùng tên trong Nhom_PhuTrach. OP1: ghi x nếu máy chạy OP1, để trống nếu không. Sản phẩm cách nhau dấu ; (để trống thì giữ nguyên sản phẩm cũ).',
+   'DM_May: mỗi dòng một máy. Tên nhóm phải trùng tên trong Nhom_PhuTrach. OP1: ghi x nếu máy chạy OP1, để trống nếu không.',
    'NguoiPhuTrach: mỗi dòng một mã nhân viên. Nhóm nào có ít nhất một mã thì danh sách của nhóm được thay bằng file; nhóm chỉ có ô trống thì giữ nguyên. Mã nhân viên chưa được đối chiếu với tài khoản.',
    'Tải lên ở mục Dữ liệu sản xuất, xem bảng thay đổi rồi bấm Áp dụng. Kho (vật tư, nhập kho) không nằm trong file này.'])
  ],'MCT_SanXuat')};
@@ -1491,7 +1610,7 @@ function prodParse(wb){
   R.models=ord.map(nm=>({name:nm,title:M[nm].title,tools:M[nm].tools}))}
  if(has('DM_May')){R.machines={};R.on=new Set();rows('DM_May','mã máy').forEach(({r,n})=>{const c=ioT(r[0]);if(!c)return;
   if(!NAME.test(c)){er.push('DM_May dòng '+n+': mã máy chỉ gồm chữ, số, - _ ('+c+')');return}if(c in R.machines){er.push('DM_May dòng '+n+': mã máy trùng '+c);return}
-  const o={t:ioT(r[1]),kd:ioT(r[2]),kn:ioT(r[3]),sd:ioT(r[4]),sn:ioT(r[5])};o.k=o.kd||o.kn;o.s=o.sd||o.sn;o.p=prodList(String(r[7]==null?'':r[7]).replace(/\|/g,'/'));
+  const o={t:ioT(r[1]),kd:ioT(r[2]),kn:ioT(r[3]),sd:ioT(r[4]),sn:ioT(r[5])};o.k=o.kd||o.kn;o.s=o.sd||o.sn;
   R.machines[c]=o;if(/^(x|1|true|op1)$/i.test(ioT(r[6])))R.on.add(c)})}
  if(has('NguoiPhuTrach')){R.members={};rows('NguoiPhuTrach','bộ phận').forEach(({r,n})=>{const d0=ioT(r[0]).toUpperCase();if(/^KHO/.test(d0)){er.push('NguoiPhuTrach dòng '+n+': nhóm Kho không nạp ở file sản xuất');return}
   const d=deptOf(r[0]),nm=ioT(r[1]);if(!d||!nm){er.push('NguoiPhuTrach dòng '+n+': thiếu bộ phận (SL/KT) hoặc tên nhóm');return}
@@ -1517,11 +1636,10 @@ function prodMerge(R){
   if(ch.length)D.m.push('~ '+f.name+': '+ch.join('; '))});
  const machines=cl(c.machines||{}),op1=new Set(c.op1||[]),LB={kd:'KT ngày',kn:'KT đêm',sd:'SL ngày',sn:'SL đêm'};
  Object.entries(R.machines||{}).forEach(([k,f])=>{const o=machines[k],want=R.on.has(k),nf={...f,t:f.t||o?.t||''};
-  if(!(nf.p||[]).length){if(o?.p?.length)nf.p=o.p;else delete nf.p}
+  delete nf.p
   if(!o){machines[k]=nf;if(want)op1.add(k);D.c.push('+ '+k+' ('+nf.t+')');return}
   const ch=[];if(nf.t!==(o.t||''))ch.push('loại '+(o.t||'(trống)')+' → '+nf.t);
   Object.keys(LB).forEach(f2=>{const a=o[f2]??o[f2[0]]??'';if(a!==nf[f2])ch.push(LB[f2]+' '+(a||'(trống)')+' → '+(nf[f2]||'(trống)'))});
-  if(JSON.stringify(o.p||[])!==JSON.stringify(nf.p||[]))ch.push('sản phẩm');
   if(op1.has(k)!==want){ch.push(want?'bật OP1':'tắt OP1');want?op1.add(k):op1.delete(k)}
   if(ch.length){machines[k]={...o,...nf};D.c.push('~ '+k+': '+ch.join('; '))}});
  const miss={KT:new Set(),SL:new Set()},have=d=>new Set(groups.filter(g=>(g.dept||'SL')===d).map(g=>g.name));
@@ -1531,6 +1649,7 @@ function prodMerge(R){
  Object.entries(R.members||{}).forEach(([k,ids])=>{if(!ids.length)return;if(!okk.has(k)){W.push('NguoiPhuTrach: nhóm "'+k.replace('|',' · ')+'" không có trong danh sách nhóm, bỏ qua.');return}
   const old=members[k]||[],add=ids.filter(x=>!old.includes(x)),del=old.filter(x=>!ids.includes(x));
   if(add.length||del.length){members[k]=ids;D.p.push(k.replace('|',' · ')+': '+(add.length?'thêm '+add.join(', '):'')+(add.length&&del.length?'; ':'')+(del.length?'bỏ '+del.join(', '):''))}});
+ Object.values(machines).forEach(o=>{delete o.p});
  const next={groups,models,machines,op1:[...op1],members};
  return{next,D,W,size:JSON.stringify({...next,assign:c.assign||{}}).length}}
 IO_UP.prod=function(wb,out){
@@ -1557,7 +1676,7 @@ document.addEventListener('change',async e=>{const el=e.target,k=el&&el.dataset&
  if(!window.XLSX){out.innerHTML='<div class="err">Chưa tải được thư viện đọc Excel, kiểm tra mạng.</div>';return}
  try{out.textContent='Đang đọc file…';IO_UP[k](XLSX.read(await f.arrayBuffer(),{type:'array'}),out)}catch(x){out.innerHTML='<div class="err">Không đọc được file: '+esc(x.message||x)+'</div>'}});
 const djb=str=>{let h=5381;for(let i=0;i<str.length;i++)h=((h<<5)+h+str.charCodeAt(i))>>>0;return h.toString(36)};
-const GROUP_ALIAS={'tool':'Tool gia công','tool gia công':'Tool gia công','dao cụ':'Dao cụ','holder / collet':'Holder / Collet','holder':'Holder / Collet','collet':'Holder / Collet','vật tư phụ tùng':'Vật tư phụ tùng','phụ tùng':'Vật tư phụ tùng','linh kiện dự phòng':'Vật tư phụ tùng','dầu tưới nguội':'Dầu tưới nguội','vật tư tiêu hao':'Vật tư tiêu hao','supplies expense':'Vật tư tiêu hao','vpp':'VPP','văn phòng phẩm':'VPP'};
+const GROUP_ALIAS={'tool':'Tool gia công','oil':'Dầu tưới nguội','tool gia công':'Tool gia công','dao cụ':'Dao cụ','holder / collet':'Holder / Collet','holder':'Holder / Collet','collet':'Holder / Collet','vật tư phụ tùng':'Vật tư phụ tùng','phụ tùng':'Vật tư phụ tùng','linh kiện dự phòng':'Vật tư phụ tùng','dầu tưới nguội':'Dầu tưới nguội','vật tư tiêu hao':'Vật tư tiêu hao','supplies expense':'Vật tư tiêu hao','vpp':'VPP','văn phòng phẩm':'VPP'};
 const normCode=c=>String(c==null?'':c).trim().replace(/\s+/g,'_');
 function parseTemplate(wb){
  const T=v=>String(v==null?'':v).trim();
@@ -1590,7 +1709,7 @@ function parseTemplate(wb){
  if(mm){res.has.mm=1;mm.forEach(r=>{const m=T(r['Mã máy']);if(!m)return;if(!/^[A-Za-z0-9_\-]+$/.test(m))return E('DM_May dòng '+r.__row+': mã máy chỉ gồm chữ, số, - _ ('+m+')');
   const o={t:T(r['Loại máy'])},newG=GCOL.some(([k,h])=>h in r);
   if(newG){GCOL.forEach(([k,h])=>{o[k]=T(r[h]).slice(0,60)});res.hasGrp=true}else{const k0=T(r['Nhóm kỹ thuật']).slice(0,60),s0=T(r['Nhóm sản lượng']).slice(0,60);o.kd=o.kn=k0;o.sd=o.sn=s0}
-  o.k=o.kd||o.kn;o.s=o.sd||o.sn;res.machines[m]=o;const pr=prodList(r['Sản phẩm (Book1)']);if(pr.length)res.machines[m].p=pr;if('Sản phẩm (Book1)' in r)res.hasProd=true;if(/^(x|1|true)$/i.test(T(r['OP1 (x)'])))res.op1.push(m)})}
+  o.k=o.kd||o.kn;o.s=o.sd||o.sn;res.machines[m]=o;if(/^(x|1|true)$/i.test(T(r['OP1 (x)'])))res.op1.push(m)})}
  return res}
 async function applyTemplate(res,prog){
  let n=0;const list=[];
