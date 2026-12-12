@@ -225,8 +225,7 @@ details.kd>summary::-webkit-details-marker{display:none}details.kd[open]>summary
 <main id="view"><p class="mute">Đang tải…</p></main>
 <div id="modal"><div id="mbox"></div></div>
 
-<script>window.MCT_API='https://script.google.com/macros/s/AKfycbxYx-k_21uix6zZPy-gmdNRodOUNYvNSuBsyvTuc1ALmlWnviqfzMe1ckdJImNWQcdwgQ/exec';</script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>window.MCT_API='https://script.google.com/macros/s/AKfycbxYx-k_21uix6zZPy-gmdNRodOUNYvNSuBsyvTuc1ALmlWnviqfzMe1ckdJImNWQcdwgQ/exec';</script><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 const REASONS=[
  {code:'ST01',name:'Thay dao'},{code:'ST02',name:'Máy hỏng'},{code:'ST03',name:'Sửa kích thước'},
@@ -985,7 +984,7 @@ function gUsable(id){const g=S.gauges[id];if(!g)return'không có trong danh sá
 function gReqModal(pre){
  const ms=allMachines();
  openModal(`<h3>Yêu cầu lấy pin / dưỡng đo</h3><datalist id="dlGg">${Object.keys(S.gauges).sort(natural).map(k=>`<option value="${esc(k)}">${esc(S.gauges[k].nom||'')} ${esc(S.gauges[k].model||'')}</option>`).join('')}</datalist><datalist id="dlM">${ms.map(m=>`<option value="${esc(dispName(m))}">`).join('')}</datalist>
- <label class="fld" style="margin-top:0">Máy (gõ số máy)<input id="rm" list="dlM" autocomplete="off" inputmode="search" placeholder="Số máy" value="${pre?esc(dispName(pre)):''}"></label>
+ <label class="fld" style="margin-top:0">Máy (gõ số máy)<input id="rm" list="dlM" autocomplete="off" inputmode="numeric" placeholder="Gõ số máy, vd 45" value="${pre?esc(dispName(pre)):''}"></label>
  <div id="gls" style="margin-top:8px"></div>
  <div class="row"><button class="btn" id="ra">+ Dòng</button><button class="btn" id="rsc">📷 Quét thêm</button></div>${camBox}
  <label class="fld">Ghi chú (kích thước, model…)<input id="rn" maxlength="80"></label><div class="err" id="er"></div><div class="row"><button class="btn" id="mc">Huỷ</button><button class="btn primary big" id="mok">GỬI YÊU CẦU</button></div>`);
@@ -1243,7 +1242,9 @@ const useOf=code=>catOf(S.items[code])==='Linh kiện dự phòng'?'Thay thế':
 function resolveItem(v){v=String(v||'').trim().toLowerCase();if(!v)return null;return Object.keys(S.items).find(k=>k.toLowerCase()===v||String(S.items[k].barcode||'').toLowerCase()===v)||null}
 function resolveMachine(v){v=String(v||'').trim();if(!v)return null;const ms=allMachines(),lv=v.toLowerCase();
  let m=ms.find(x=>x.toLowerCase()===lv||dispName(x).toLowerCase()===lv);if(m)return m;
- if(/^\d+$/.test(v))m=ms.find(x=>{const d=(x.match(/(\d+)$/)||[])[1];return d!=null&&+d===+v});return m||null}
+ const dg=v.replace(/\D/g,'');
+ if(dg)m=ms.find(x=>{const d=(x.match(/(\d+)$/)||[])[1];return d!=null&&+d===+dg});return m||null}
+document.addEventListener('change',e=>{const t=e.target;if(t&&(t.id==='rm'||t.id==='dm')){const m=resolveMachine(t.value);if(m)t.value=dispName(m)}});
 let stepN=0;
 const stepper=(id,val,cls,sets)=>`<div class="stp"><button type="button" class="sb" data-st="-1" data-for="${id}">−</button><input id="${id}" class="${cls||''}" type="number" inputmode="numeric" min="0" value="${val}" placeholder="SL"><button type="button" class="sb" data-st="1" data-for="${id}">+</button></div>${sets?`<div class="qc">${sets.map(n=>`<button type="button" class="chip" data-set="${n}" data-for="${id}">${n}</button>`).join('')}</div>`:''}`;
 const camBox='<video id="cv" hidden playsinline muted style="width:100%;border-radius:12px;margin-top:6px;max-height:200px;background:#000"></video><div class="mute" id="sm"></div>';
@@ -1253,7 +1254,7 @@ function recentMachines(n){const out=[];S.reqs.forEach(r=>{if(r.machine&&!out.in
 function reqModal(preset){
  const ms=allMachines();
  openModal(`<h3>Yêu cầu xuất kho</h3><datalist id="dlI">${itemOpts()}</datalist><datalist id="dlM">${ms.map(m=>`<option value="${esc(dispName(m))}">`).join('')}</datalist>
- <label class="fld" style="margin-top:0">Máy (gõ số máy, ví dụ 5)<input id="rm" list="dlM" autocomplete="off" inputmode="search" placeholder="Số máy"></label>
+ <label class="fld" style="margin-top:0">Máy (gõ số máy, ví dụ 5)<input id="rm" list="dlM" autocomplete="off" inputmode="numeric" placeholder="Gõ số máy, vd 45"></label>
  <div class="qc">${recentMachines(5).map(m=>`<button type="button" class="chip" data-mset="${esc(m)}">${esc(dispName(m))}</button>`).join('')}</div>
  <div id="rls" style="margin-top:8px"></div>
  <div class="mute" style="margin-top:6px">Chạm để thêm nhanh:</div><div class="qc">${recentCodes(6).map(k=>`<button type="button" class="chip" data-add="${esc(k)}">${esc(k)}</button>`).join('')}</div>
@@ -1300,7 +1301,7 @@ function directOutModal(){
  openModal(`<h3>Xuất kho trực tiếp</h3><datalist id="dlI">${itemOpts()}</datalist><datalist id="dlU"></datalist><datalist id="dlM">${ms.map(m=>`<option value="${esc(dispName(m))}">`).join('')}</datalist>
  <div class="mute">Loại vật tư (chọn trước, chỉ hiện mã thuộc loại đó)</div><div class="qc" id="dcat">${catList().map(c=>`<button type="button" class="chip" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
  <div class="mute">Mục đích</div><div class="qc" id="dpu"><span class="mute">Chọn loại vật tư trước.</span></div>
- <div id="drm" hidden><label class="fld">Máy (gõ số máy)<input id="dm" list="dlM" autocomplete="off" inputmode="search" placeholder="Số máy"></label></div>
+ <div id="drm" hidden><label class="fld">Máy (gõ số máy)<input id="dm" list="dlM" autocomplete="off" inputmode="numeric" placeholder="Gõ số máy, vd 45"></label></div>
  <div id="dmw" hidden><label class="fld"><span id="dmol">Model</span><select id="dmo"><option value="">— chọn model —</option>${models.map(m=>`<option value="${esc(m.name)}">${esc(mlD(m.name))}${m.title?' · '+esc(m.title):''}</option>`).join('')}</select></label><div class="mute" id="dmh"></div><div class="qc" id="dtl"></div></div>
  <label class="fld" style="margin-top:8px">Quét mã hoặc gõ mã vật tư<div class="row" style="margin:4px 0 0"><input id="dsc" list="dlI" autocomplete="off" placeholder="Quét bằng máy quét rồi Enter" style="flex:1;min-width:0"><button type="button" class="btn" id="dcam">📷</button></div></label>${camBox}
  <div id="dls" style="margin-top:6px"></div>
@@ -1383,13 +1384,23 @@ function directOutModal(){
   catch(err){$('#mok').disabled=false;er.textContent='Lỗi ghi: '+(err.code||err.message||err)+'. Kiểm tra lại lịch sử trước khi xuất lại.'}}}
 function invIn(){
  const last=S.tx.filter(t=>t.type==='IN').slice(0,5),pre=S.pre||'',pk=resolveItem(pre);S.pre='';
- return`<datalist id="dlI">${itemOpts()}</datalist><div class="card"><label class="fld" style="margin-top:0">Mã vật tư (gõ, quét máy quét hoặc camera)<div class="row" style="margin:4px 0 0"><input id="ic" list="dlI" autocomplete="off" placeholder="Mã hoặc barcode" value="${esc(pre)}" style="flex:1;min-width:0"><button class="btn" data-a="iscan">📷</button></div></label><div id="iname" class="mute" style="min-height:18px">${pk?esc(S.items[pk].name):''}</div>${camBox}
+ const ic=S.icat||'';
+ return`<datalist id="dlI">${itemOpts(ic)}</datalist><div class="card"><div class="mute">Nhóm hạng mục (chọn trước, chỉ hiện mã thuộc nhóm đó)</div><div class="qc" id="icat">${catList().map(c=>`<button type="button" class="chip${c===ic?' on':''}" data-icat="${esc(c)}">${esc(c)}</button>`).join('')}</div><label class="fld" style="margin-top:8px">Mã vật tư (gõ, quét máy quét hoặc camera)<div class="row" style="margin:4px 0 0"><input id="ic" list="dlI" autocomplete="off" placeholder="Mã hoặc barcode" value="${esc(pre)}" style="flex:1;min-width:0"><button class="btn" data-a="iscan">📷</button></div></label><div id="iname" class="mute" style="min-height:18px">${pk?esc(S.items[pk].name):''}</div>${camBox}
  <label class="fld">Số lượng thực nhận${stepper('iq','','',[5,10,20,50])}</label>
  <label class="fld">Số phiếu / nhà cung cấp<input id="in" maxlength="60" value="${esc(S.lastPo||'')}"></label>
  <label class="fld">Ghi chú (không bắt buộc)<input id="imemo" maxlength="80"></label><div class="err" id="er"></div>
  <button class="btn primary big" style="width:100%;margin-top:10px" data-a="doin">GHI NHẬP</button></div>
  <div class="card" style="margin-top:8px"><b>Vừa nhập</b>${last.map(t=>`<div class="krow"><div><b>${esc(t.code)}</b> ${esc(itemName(t.code))}<div class="mute">${esc(t.note||'')}${t.memo?' · '+esc(t.memo):''} · ${new Date(t.at).toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</div></div><b style="font-size:18px">+${t.qty}</b></div>`).join('')||'<p class="mute">Chưa có.</p>'}</div>
- <details class="kd" style="margin-top:8px"><summary>Nhập nhiều dòng từ Excel</summary><p class="mute">Dán các cột: Mã | Số lượng | Số phiếu. Copy trực tiếp từ Excel được.</p><textarea id="ib" placeholder="T01	20	PO-123"></textarea><div class="err" id="er2"></div><div class="row"><button class="btn primary" data-a="doinbulk">Nhập danh sách</button></div></details>`}
+ <details class="kd" style="margin-top:8px"${S.icat?'':''}><summary>Nhập nhiều dòng từ file / Excel</summary><p class="mute">Tải file .xlsx, .xls hoặc .csv có các cột: Mã | Số lượng | Part name | Số phiếu (Part name được bỏ qua, dòng tiêu đề không bắt buộc). File chỉ được đọc vào ô bên dưới để bạn kiểm tra, chưa ghi nhập cho đến khi bấm "Nhập danh sách". Hoặc dán trực tiếp từ Excel.</p><input type="file" id="infile" accept=".xlsx,.xls,.csv"><textarea id="ib" placeholder="T01	20	PO-123"></textarea><div class="err" id="er2"></div><div class="row"><button class="btn primary" data-a="doinbulk">Nhập danh sách</button></div></details>`}
+document.addEventListener('click',e=>{const c=e.target.closest('[data-icat]');if(!c)return;const v=c.dataset.icat;S.icat=S.icat===v?'':v;rr()});
+document.addEventListener('change',async e=>{if(e.target.id!=='infile')return;const f=e.target.files[0];if(!f)return;const er=$('#er2');er.textContent='';
+ try{if(f.size>5*1024*1024)throw new Error('File quá lớn (tối đa 5 MB).');const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];
+  let rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''}).map(r=>[r[0],r[1],r[3]].map(x=>String(x==null?'':x).trim())).filter(r=>r[0]||r[1]);
+  if(rows.length&&!(+String(rows[0][1]).replace(/[.,\s]/g,'')>0))rows.shift();
+  if(!rows.length)throw new Error('Không đọc được dòng nào (cần cột Mã | Số lượng | Part name | Số phiếu).');
+  if(rows.length>500)throw new Error('Tối đa 500 dòng mỗi lần.');
+  $('#ib').value=rows.map(r=>r.join('\t')).join('\n');er.textContent='Đã đọc '+rows.length+' dòng. Kiểm tra rồi bấm "Nhập danh sách".'}
+ catch(x){er.textContent=x.message||String(x)}e.target.value=''});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-st],[data-set]');if(!b)return;const el=document.getElementById(b.dataset.for);if(!el)return;
  el.value=b.dataset.set!=null?+b.dataset.set:Math.max(0,(+el.value||0)+(+b.dataset.st));el.dispatchEvent(new Event('input',{bubbles:true}))});
 function setHome(){const q=S.hq||'',r=$('#hres'),p=$('#hrep');if(!r||!p)return;r.hidden=!q;p.hidden=!!q;r.innerHTML=q?homeResults(q):''}
@@ -1606,6 +1617,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-a]')
    try{const n=await applyTemplate(r,(i,m)=>{$('#tplout').innerHTML='<div class="banner">Đang nạp '+i+'/'+m+'… đừng đóng trang.</div>'});window._tpl=null;$('#tplout').innerHTML='<div class="banner">Đã nạp xong.</div>';toast('Đã nạp dữ liệu từ file Excel.')}catch(x){t.disabled=false;$('#tplout').innerHTML='<div class="err">Nạp bị dừng giữa chừng: '+esc(x.message||x.code||String(x))+'. Bấm Nạp lại: phần đã nạp không bị nhập đôi.</div>'+'<div class="row"><button class="btn primary" data-a="tplapply">Nạp lại</button></div>'}return}
   if(a==='savecat'){await saveCat();return}
   if(a==='doin'){const er=$('#er');er.textContent='';const c=resolveItem($('#ic').value),q=+$('#iq').value;if(!c){er.textContent='Chọn mã vật tư có trong danh mục.';return}
+   if(S.icat&&catOf(S.items[c])!==S.icat){er.textContent='Mã '+c+' thuộc nhóm '+catOf(S.items[c])+', không phải '+S.icat+'. Bỏ chọn nhóm hoặc chọn đúng mã.';return}
    try{const po=($('#in').value||'').trim();await doIn(c,q,po,($('#imemo').value||'').trim());S.lastPo=po;$('#imemo').value='';$('#ic').value='';$('#iq').value='';$('#iname').textContent='';toast('Đã nhập '+q+' × '+c)}catch(x){er.textContent=x.message}return}
   if(a==='iscan'){startCam(val=>{const k=resolveItem(val);if(k){$('#ic').value=k;$('#ic').dispatchEvent(new Event('input',{bubbles:true}));stopCam();$('#sm').textContent=''}else $('#sm').textContent='Mã "'+String(val).slice(0,30)+'" không có trong danh mục.'},$('#sm'));return}
   if(a==='doinbulk'){const er=$('#er2');er.textContent='';const rows=parseRows($('#ib').value);if(!rows.length){er.textContent='Chưa có dòng nào.';return}
