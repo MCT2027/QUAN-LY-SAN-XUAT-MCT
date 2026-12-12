@@ -362,7 +362,7 @@ function stopModal(m){
  const toolForm=()=>{
   mbox._tr='';
   $('#tf').innerHTML=`<div class="fld">Lý do thay dao</div>
-  <div class="rgrid" id="trg" style="margin-top:6px">${TC_REASONS.map(r=>`<button class="rb sm" data-tr="${esc(r)}">${esc(r)}</button>`).join('')}</div>
+  <div class="rgrid" id="trg" style="margin-top:6px">${tcList().map(r=>`<button class="rb sm" data-tr="${esc(r)}">${esc(r)}</button>`).join('')}</div>
   <label class="fld" id="tqw" style="display:none">Số lượng đã gia công bằng dao cũ (pcs) = tuổi thọ thực tế<input id="tq" type="number" min="0" inputmode="numeric" placeholder="vd: 1500"></label>${note()}`;
   mbox.querySelectorAll('#trg .rb').forEach(b=>b.onclick=()=>{
    mbox._tr=b.dataset.tr;mbox.querySelectorAll('#trg .rb').forEach(x=>x.classList.toggle('on',x===b));
@@ -838,7 +838,7 @@ function subInv(){
  if(S.invSub||!db)return;S.invSub=true;const ld=k=>{S.loaded[k]=true;rr()},er=e=>{S.err='Lỗi đọc kho: '+e.code;rr()};
  db.collection('inv_items').onSnapshot(sn=>{S.items={};sn.docs.forEach(d=>S.items[d.id]=d.data());ld('items')},er);
  db.collection('inv_tx').onSnapshot(sn=>{S.tx=sn.docs.map(d=>d.data()).sort((a,b)=>b.at-a.at);ld('tx')},er);
- db.collection('inv_req').onSnapshot(sn=>{const all=sn.docs.map(d=>d.data());S.kk=all.find(x=>x&&x.id==='kk_lock')||null;S.reqs=all.filter(x=>x&&x.kind!=='LOCK'&&x.kind!=='KK').sort((a,b)=>b.at-a.at);ld('reqs')},er);
+ db.collection('inv_req').onSnapshot(sn=>{const all=sn.docs.map(d=>d.data());S.kk=all.find(x=>x&&x.id==='kk_lock')||null;S.rs=all.find(x=>x&&x.id==='rs_custom')||null;S.reqs=all.filter(x=>x&&x.kind!=='LOCK'&&x.kind!=='KK'&&x.kind!=='RS').sort((a,b)=>b.at-a.at);ld('reqs')},er);
  db.collection('gauges').onSnapshot(sn=>{S.gauges={};sn.docs.forEach(d=>S.gauges[d.id]=d.data());S.loaded.gauges=true;rr()},()=>{});
  db.collection('gauge_log').onSnapshot(sn=>{S.glog=sn.docs.map(d=>d.data()).sort((a,b)=>b.at-a.at);const h={};S.glog.forEach(e=>{if(!(e.gid in h))h[e.gid]=e});S._gh={};for(const k in h)if(h[k].type==='OUT')S._gh[k]=h[k];rr()},()=>{})}
 function invCalc(){
@@ -1282,30 +1282,43 @@ function reqModal(preset){
   $('#mok').disabled=true;const id='r'+Date.now().toString(36)+uid();stopCam();
   await db.doc('inv_req/'+id).set({id,at:Date.now(),by:who(),byId:myId||null,machine:m,note:($('#rn').value||'').trim(),lines,status:'PEND'});closeModal();toast('Đã gửi yêu cầu cho máy '+dispName(m)+'.')}}
 const PURPOSES=['Thay dao','RW','Làm JIG','Khác'];
-function ktReceivers(){const o=[];(S.cfg.groups||[]).filter(g=>g.dept==='KT').forEach(g=>[g.manager,g.name].forEach(n=>{n=String(n||'').trim();if(n&&!o.includes(n))o.push(n)}));return o}
+const PU_CAT=c=>{const b=c==='Tool'?PURPOSES:c==='Linh kiện dự phòng'?['Hỏng','Khác']:['Sử dụng','Khác'],x=((S.rs&&S.rs.p&&S.rs.p[c])||[]).filter(v=>!b.includes(v));return[...b.slice(0,-1),...x,b[b.length-1]]};
+const tcList=()=>[...TC_REASONS,...((S.rs&&S.rs.t)||[]).filter(v=>!TC_REASONS.includes(v))];
+async function chgRs(kind,cat,old,nw){const o=S.rs?{...S.rs}:null;if(!o)return false;o.p={...(o.p||{})};o.t=[...(o.t||[])];
+ const L=kind==='t'?o.t:(o.p[cat]=[...(o.p[cat]||[])]),i=L.indexOf(old);if(i<0)return false;
+ if(nw==null)L.splice(i,1);else{nw=String(nw).trim().replace(/\s+/g,' ').slice(0,40);if(nw.length<2)return false;if((kind==='t'?tcList():PU_CAT(cat)).includes(nw))return false;L[i]=nw}
+ o.at=Date.now();o.by=who();S.rs=o;await db.doc('inv_req/rs_custom').set(o);return true}
+async function addRs(kind,cat,txt){txt=String(txt||'').trim().replace(/\s+/g,' ').slice(0,40);if(txt.length<2)return false;
+ const o=S.rs?{...S.rs}:{id:'rs_custom',kind:'RS',status:'DONE',p:{},t:[]};o.p={...(o.p||{})};o.t=[...(o.t||[])];
+ if(kind==='t'){if(tcList().includes(txt))return txt;o.t.push(txt)}else{if(PU_CAT(cat).includes(txt))return txt;o.p[cat]=[...(o.p[cat]||[]),txt]}
+ o.at=Date.now();o.by=who();S.rs=o;await db.doc('inv_req/rs_custom').set(o);return txt}
 function recentReceivers(n){const o=[];S.tx.forEach(t=>{if(t.type==='OUT'&&t.to&&!o.includes(t.to))o.push(t.to)});return o.slice(0,n)}
 function directOutModal(){
  if(kkBlock())return;
- const ms=allMachines(),models=S.cfg.models||[],nrm=x=>String(x||'').trim().replace(/\s+/g,'_');let purpose='',cat='';
+ const ms=allMachines(),models=S.cfg.models||[],nrm=x=>String(x||'').trim().replace(/\s+/g,'_');let purpose='',cat='',ed=false;
  const toolsOf=mo=>((models.find(m=>m.name===mo)||{}).tools||[]);
  openModal(`<h3>Xuất kho trực tiếp</h3><datalist id="dlI">${itemOpts()}</datalist><datalist id="dlU"></datalist><datalist id="dlM">${ms.map(m=>`<option value="${esc(dispName(m))}">`).join('')}</datalist>
- <div class="mute">Mục đích</div><div class="qc" id="dpu">${PURPOSES.map(p=>`<button type="button" class="chip" data-pu="${p}">${p}</button>`).join('')}</div>
+ <div class="mute">Loại vật tư (chọn trước, chỉ hiện mã thuộc loại đó)</div><div class="qc" id="dcat">${catList().map(c=>`<button type="button" class="chip" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+ <div class="mute">Mục đích</div><div class="qc" id="dpu"><span class="mute">Chọn loại vật tư trước.</span></div>
  <div id="drm" hidden><label class="fld">Máy (gõ số máy)<input id="dm" list="dlM" autocomplete="off" inputmode="search" placeholder="Số máy"></label></div>
  <div id="dmw" hidden><label class="fld"><span id="dmol">Model</span><select id="dmo"><option value="">— chọn model —</option>${models.map(m=>`<option value="${esc(m.name)}">${esc(mlD(m.name))}${m.title?' · '+esc(m.title):''}</option>`).join('')}</select></label><div class="mute" id="dmh"></div><div class="qc" id="dtl"></div></div>
- <div class="mute" style="margin-top:8px">Loại vật tư (chọn để chỉ hiện mã thuộc loại đó)</div><div class="qc" id="dcat">${catList().map(c=>`<button type="button" class="chip" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
  <label class="fld" style="margin-top:8px">Quét mã hoặc gõ mã vật tư<div class="row" style="margin:4px 0 0"><input id="dsc" list="dlI" autocomplete="off" placeholder="Quét bằng máy quét rồi Enter" style="flex:1;min-width:0"><button type="button" class="btn" id="dcam">📷</button></div></label>${camBox}
  <div id="dls" style="margin-top:6px"></div>
  <label class="fld">Người nhận<input id="dto" list="dlU" autocomplete="off" maxlength="40" placeholder="Gõ tên hoặc mã nhân viên để tìm"></label>
- ${ktReceivers().length?`<div class="mute">Kỹ thuật</div><div class="qc">${ktReceivers().map(n=>`<button type="button" class="chip" data-to="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''}
  <div class="qc">${recentReceivers(5).map(n=>`<button type="button" class="chip" data-to="${esc(n)}">${esc(n)}</button>`).join('')}</div>
  <label class="fld"><span id="dnl">Ghi chú</span><input id="dn" maxlength="80"></label><div class="err" id="er"></div>
  <div class="row"><button class="btn" id="mc">Huỷ</button><button class="btn primary big" id="mok">XUẤT KHO</button></div>`);
  const isTC=()=>purpose==='Thay dao';
+ const isCus=(k,r)=>k==='t'?((S.rs&&S.rs.t)||[]).includes(r)&&!TC_REASONS.includes(r):((S.rs&&S.rs.p&&S.rs.p[cat])||[]).includes(r)&&!(cat==='Tool'?PURPOSES:cat==='Linh kiện dự phòng'?['Hỏng','Khác']:['Sử dụng','Khác']).includes(r);
+ const hasCus=k=>k==='t'?!!((S.rs&&S.rs.t)||[]).length:!!((S.rs&&S.rs.p&&S.rs.p[cat])||[]).length;
+ const mgr=k=>'<button type="button" class="chip" data-add="'+k+'">+ Thêm</button>'+(hasCus(k)?'<button type="button" class="chip '+(ed?'on':'')+'" data-ed="1">'+(ed?'Xong':'Sửa / Xoá')+'</button>':'');
+ const cchip=(k,r,sel,attr)=>ed&&isCus(k,r)?'<button type="button" class="chip" data-k="'+k+'" data-ren="'+esc(r)+'">✎ '+esc(r)+'</button><button type="button" class="chip" data-k="'+k+'" data-del="'+esc(r)+'" style="color:var(--stop)">✕</button>':'<button type="button" class="chip '+(sel?'on':'')+'" '+attr+'="'+esc(r)+'">'+esc(r)+'</button>';
+ const tcChips=v=>tcList().map(r=>cchip('t',r,r===v,'data-dr')).join('')+mgr('t')
  const slotOpts=mo=>'<option value="">Vị trí dao</option>'+toolsOf(mo).map(t=>`<option value="${esc(t.code)}">${esc(t.code)}${t.name?' · '+esc(t.name):''}</option>`).join('');
  const line=(code,qty,slot)=>{const id='dq'+(++stepN);const d=document.createElement('div');d.className='dl card';d.style.cssText='padding:8px;margin-top:6px';d.dataset.code=code;
   const st=invCalc()[code]?.stock;
   d.innerHTML=`<div class="row" style="margin:0"><div style="flex:1;min-width:0"><b>${esc(code)}</b> ${esc(S.items[code]?.name||'')}<div class="mute">Tồn ${st} ${esc(S.items[code]?.unit||'')} · <b>${useOf(code)}</b></div></div><button type="button" class="btn sm dx">✕</button></div>${stepper(id,qty||1,'dq',[1,2,5,10])}
-  <div class="dxl" ${isTC()?'':'hidden'}><div class="row tight" style="margin-top:6px"><select class="dsl" style="flex:1;min-width:0">${slotOpts($('#dmo').value)}</select></div><input type="hidden" class="drs"><div class="mute" style="margin-top:6px">Lý do thay</div><div class="qc">${TC_REASONS.map(r=>`<button type="button" class="chip" data-dr="${esc(r)}">${esc(r)}</button>`).join('')}</div>
+  <div class="dxl" ${isTC()?'':'hidden'}><div class="row tight" style="margin-top:6px"><select class="dsl" style="flex:1;min-width:0">${slotOpts($('#dmo').value)}</select></div><input type="hidden" class="drs"><div class="mute" style="margin-top:6px">Lý do thay</div><div class="qc tcc">${tcChips('')}</div>
   <div class="row tight" style="margin-top:6px"><input class="drn" type="number" min="0" inputmode="numeric" placeholder="Đã chạy (pcs)" style="flex:1;min-width:0"><select class="dbk" style="flex:1;min-width:0"><option value="">Dao cũ trả về</option><option value="OK">Trả OK</option><option value="NG">Trả NG</option></select></div></div>`;
   if(slot)d.querySelector('.dsl').value=slot;
   $('#dls').appendChild(d);return d};
@@ -1313,9 +1326,10 @@ function directOutModal(){
  const showTools=()=>{const mo=$('#dmo').value,tl=toolsOf(mo);$('#dtl').innerHTML=isTC()&&tl.length?'<div class="mute" style="width:100%">Dao của model (bấm để thêm):</div>'+tl.map(t=>`<button type="button" class="chip" data-tool="${esc(t.code)}">${esc(t.code)} ${esc(t.name||itemName(nrm(t.ic||t.code))||'')}</button>`).join(''):'';
   document.querySelectorAll('.dl .dsl').forEach(sl=>{const v=sl.value;sl.innerHTML=slotOpts(mo);sl.value=v});
   document.querySelectorAll('.dl').forEach(d=>{const sl=d.querySelector('.dsl');if(sl&&!sl.value)sl.value=slotFor(d.dataset.code)})};
+ const renderPu=()=>{$('#dpu').innerHTML=cat?PU_CAT(cat).map(p=>cchip('p',p,p===purpose,'data-pu')).join('')+mgr('p'):'<span class="mute">Chọn loại vật tư trước.</span>'};
  const applyPurpose=()=>{const tc=isTC();$('#drm').hidden=!tc;$('#dmw').hidden=!(tc||purpose==='RW'||purpose==='Làm JIG');
   $('#dmol').textContent=tc?'Model (bắt buộc)':'Model (nếu có)';
-  $('#dnl').textContent=purpose==='Làm JIG'?'Tên JIG / ghi chú (bắt buộc)':purpose==='RW'?'Nội dung RW (bắt buộc)':purpose==='Khác'?'Lý do (bắt buộc)':'Ghi chú';
+  $('#dnl').textContent=purpose==='Làm JIG'?'Tên JIG / ghi chú (bắt buộc)':purpose==='RW'?'Nội dung RW (bắt buộc)':purpose==='Khác'?'Lý do (bắt buộc)':purpose==='Hỏng'?'Ghi chú (máy / lý do hỏng)':'Ghi chú';
   document.querySelectorAll('.dxl').forEach(x=>x.hidden=!tc);showTools()};
  const onMachine=()=>{const mv=($('#dm').value||'').trim(),m=mv?resolveMachine(mv):'',h=$('#dmh');
   if(!m){h.textContent=mv?'Máy không có trong danh sách.':'';return}
@@ -1332,7 +1346,14 @@ function directOutModal(){
  sc.addEventListener('change',()=>{const v=sc.value.trim();if(v&&resolveItem(v)&&addCode(v))sc.value=''});
  $('#dcam').onclick=()=>startCam(val=>{addCode(val)},$('#sm'));
  $('#dm').addEventListener('change',onMachine);$('#dmo').addEventListener('change',()=>{$('#dmh').textContent='';showTools()});
- mbox.onclick=e=>{const ct=e.target.closest('[data-cat]');if(ct){cat=cat===ct.dataset.cat?'':ct.dataset.cat;document.querySelectorAll('#dcat .chip').forEach(c=>c.classList.toggle('on',!!cat&&c===ct));$('#dlI').innerHTML=itemOpts(cat);$('#dsc').placeholder=cat?'Chỉ hiện mã loại: '+cat:'Quét bằng máy quét rồi Enter';return}const dr=e.target.closest('[data-dr]');if(dr){const w=dr.closest('.dl'),h=w.querySelector('.drs'),off=h.value===dr.dataset.dr;h.value=off?'':dr.dataset.dr;w.querySelectorAll('[data-dr]').forEach(c=>c.classList.toggle('on',!off&&c===dr));return}const t=e.target.closest('[data-to]'),p=e.target.closest('[data-pu]'),x=e.target.closest('.dx'),tb=e.target.closest('[data-tool]');
+ const rerenderRs=()=>{renderPu();document.querySelectorAll('.dl').forEach(d=>{d.querySelector('.tcc').innerHTML=tcChips(d.querySelector('.drs').value)})};
+ mbox.onclick=async e=>{const edb=e.target.closest('[data-ed]');if(edb){ed=!ed;rerenderRs();return}
+  const rn=e.target.closest('[data-ren]'),dl=e.target.closest('[data-del]');
+  if(rn||dl){const el=rn||dl,k=el.dataset.k,old=el.dataset.ren||el.dataset.del;try{
+   if(dl){if(!confirm('Xoá "'+old+'"?'))return;if(!await chgRs(k,cat,old,null))return;if(k==='p'&&purpose===old){purpose='';applyPurpose()}document.querySelectorAll('.dl .drs').forEach(h=>{if(k==='t'&&h.value===old)h.value=''})}
+   else{const v=prompt('Sửa thành:',old);if(!v||v===old)return;if(!await chgRs(k,cat,old,v)){toast('Tên không hợp lệ hoặc đã có.');return}const nv=v.trim().replace(/\s+/g,' ').slice(0,40);if(k==='p'&&purpose===old){purpose=nv;applyPurpose()}document.querySelectorAll('.dl .drs').forEach(h=>{if(k==='t'&&h.value===old)h.value=nv})}
+   rerenderRs();toast('Đã cập nhật.')}catch(err){toast('Không lưu được: '+(err.code||err.message||err))}return}
+  const ad=e.target.closest('[data-add]');if(ad){const k=ad.dataset.add;if(k==='p'&&!cat){toast('Chọn loại vật tư trước.');return}const v=prompt(k==='p'?'Mục đích mới cho loại '+cat+':':'Lý do thay mới:');if(!v)return;try{const r=await addRs(k,cat,v);if(!r){toast('Nhập ít nhất 2 ký tự.');return}if(k==='p'){purpose=r;renderPu();applyPurpose()}else document.querySelectorAll('.dl').forEach(d=>{const h=d.querySelector('.drs'),cur=h.value;d.querySelector('.tcc').innerHTML=tcChips(cur)});toast('Đã lưu "'+r+'" cho lần chọn sau.')}catch(err){toast('Không lưu được: '+(err.code||err.message||err))}return}const ct=e.target.closest('[data-cat]');if(ct){cat=cat===ct.dataset.cat?'':ct.dataset.cat;document.querySelectorAll('#dcat .chip').forEach(c=>c.classList.toggle('on',!!cat&&c===ct));$('#dlI').innerHTML=itemOpts(cat);if(!cat||!PU_CAT(cat).includes(purpose))purpose='';renderPu();applyPurpose();$('#dsc').placeholder=cat?'Chỉ hiện mã loại: '+cat:'Quét bằng máy quét rồi Enter';return}const dr=e.target.closest('[data-dr]');if(dr){const w=dr.closest('.dl'),h=w.querySelector('.drs'),off=h.value===dr.dataset.dr;h.value=off?'':dr.dataset.dr;w.querySelectorAll('[data-dr]').forEach(c=>c.classList.toggle('on',!off&&c===dr));return}const t=e.target.closest('[data-to]'),p=e.target.closest('[data-pu]'),x=e.target.closest('.dx'),tb=e.target.closest('[data-tool]');
   if(t)$('#dto').value=t.dataset.to;
   else if(p){purpose=p.dataset.pu;document.querySelectorAll('#dpu .chip').forEach(c=>c.classList.toggle('on',c===p));applyPurpose()}
   else if(tb){const tl=toolsOf($('#dmo').value).find(y=>y.code===tb.dataset.tool),k=tl&&resolveItem(nrm(tl.ic||tl.code));if(!k){$('#er').textContent='Dao '+tb.dataset.tool+' chưa có Code trong danh mục (điền Code ở Model_Dao rồi đồng bộ).';return}$('#er').textContent='';addCode(k)}
@@ -1341,13 +1362,14 @@ function directOutModal(){
  $('#mc').onclick=closeModal;
  $('#mok').onclick=async()=>{
   if(!needWho())return;if(!isKeeper()){toast('Chỉ thủ kho được xuất kho.');return}const er=$('#er');er.textContent='';
-  if(!purpose){er.textContent='Chọn mục đích.';return}
+  if(!cat){er.textContent='Chọn loại vật tư.';return}if(!purpose){er.textContent='Chọn mục đích.';return}
   const tc=isTC(),mo=$('#dmo').value,mv=($('#dm').value||'').trim(),m=tc&&mv?resolveMachine(mv):'';
   if(tc){if(!mv||!m){er.textContent=mv?'Máy không có trong danh sách.':'Chọn máy.';return}if(!mo){er.textContent='Chọn model.';return}}
-  const note=($('#dn').value||'').trim();if(purpose!=='Thay dao'&&!note){er.textContent=$('#dnl').textContent.replace(' (bắt buộc)','')+' không được để trống.';return}
+  const note=($('#dn').value||'').trim();if(['RW','Làm JIG','Khác'].includes(purpose)&&!note){er.textContent=$('#dnl').textContent.replace(' (bắt buộc)','')+' không được để trống.';return}
   const lines=[...document.querySelectorAll('.dl')].map(d=>({code:d.dataset.code,qty:Math.round(+d.querySelector('.dq').value),
    slot:tc?d.querySelector('.dsl').value:'',reason:tc?d.querySelector('.drs').value:'',run:tc?d.querySelector('.drn').value:'',back:tc?d.querySelector('.dbk').value:''}));
   if(!lines.length){er.textContent='Quét hoặc nhập ít nhất một vật tư.';return}
+  const bad=lines.find(l=>catOf(S.items[l.code])!==cat);if(bad){er.textContent='Mã '+bad.code+' thuộc loại '+catOf(S.items[bad.code])+', khác loại đã chọn ('+cat+').';return}
   if(lines.some(l=>!(l.qty>0))){er.textContent='Số lượng mỗi dòng phải là số nguyên > 0.';return}
   if(tc)for(const l of lines){if(!l.reason){er.textContent='Chọn lý do thay cho '+l.code+'.';return}if(!noRun(l.reason)&&(l.run===''||!(+l.run>=0))){er.textContent='Nhập số pcs đã chạy cho '+l.code+'.';return}}
   const to=($('#dto').value||'').trim();if(!to){er.textContent='Nhập người nhận.';return}
