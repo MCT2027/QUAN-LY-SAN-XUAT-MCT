@@ -846,7 +846,7 @@ function invCalc(){
  S.tx.forEach(t=>{const x=o[t.code]||(o[t.code]={in:0,out:0,use:0,adj:0});if(t.type==='IN')x.in+=t.qty;else if(t.type==='OUT')x.out+=t.qty;else if(t.type==='USE')x.use+=t.qty;else if(t.type==='ADJ')x.adj+=t.qty});
  for(const c in o){o[c].stock=o[c].in-o[c].out+o[c].adj;o[c].field=o[c].out-o[c].use}return o}
 const itemName=c=>S.items[c]?.name||'';
-function txRow(t){return`<tr><td>${new Date(t.at).toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td><span class="tag ${t.type==='IN'?'RUN':t.type==='OUT'?'warn':'IDLE'}">${TXN[t.type]||t.type}</span></td><td><b>${esc(t.code)}</b> ${esc(itemName(t.code))}</td><td class="n">${t.type==='OUT'||t.type==='USE'?'−':t.qty>0?'+':''}${t.qty}</td><td>${esc(t.machine?dispName(t.machine):'')}</td><td>${esc(t.by||'')}${t.to?' → <b>'+esc(t.to)+'</b>':''}${t.purpose?' · '+esc(t.purpose):''}${t.modelName?' · '+esc(t.modelName):''}${t.slot?' · '+esc(t.slot):''}${t.reason?' · '+esc(t.reason):''}${t.run!=null?' · chạy '+t.run:''}${t.back&&t.back.status?' · trả '+esc(t.back.status):''}${t.note?' · '+esc(t.note):''}</td></tr>`}
+function txRow(t){return`<tr><td>${new Date(t.at).toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td><span class="tag ${t.type==='IN'?'RUN':t.type==='OUT'?'warn':'IDLE'}">${TXN[t.type]||t.type}</span></td><td><b>${esc(t.code)}</b> ${esc(itemName(t.code))}</td><td class="n">${t.type==='OUT'||t.type==='USE'?'−':t.qty>0?'+':''}${t.qty}</td><td>${esc(t.machine?dispName(t.machine):'')}</td><td>${esc(t.by||'')}${t.to?' → <b>'+esc(t.to)+'</b>':''}${t.purpose?' · '+esc(t.purpose):''}${t.use?' · '+esc(t.use):''}${t.modelName?' · '+esc(t.modelName):''}${t.slot?' · '+esc(t.slot):''}${t.reason?' · '+esc(t.reason):''}${t.run!=null?' · chạy '+t.run:''}${t.back&&t.back.status?' · trả '+esc(t.back.status):''}${t.note?' · '+esc(t.note):''}</td></tr>`}
 function renderInv(){
  if(!db)return'';subInv();
  if(!(S.loaded.items&&S.loaded.tx&&S.loaded.reqs))return'<p class="mute">Đang tải kho…</p>';
@@ -1238,7 +1238,8 @@ function invReq(){
   ${r.status==='PEND'&&keeper?`<div class="row"><button class="btn sm" data-a="rejreq" data-id="${esc(r.id)}">Từ chối</button><button class="btn sm primary" data-a="givereq" data-id="${esc(r.id)}">Xuất (quét mã)</button></div>`:''}</div>`}).join('');
  return`<button class="btn primary big" style="width:100%" data-a="newreq">+ Tạo yêu cầu xuất</button>${canWrite?'<button class="btn big" style="width:100%;margin-top:6px" data-a="greq">📐 Yêu cầu lấy pin / dưỡng đo</button>':''}${rows||'<p class="mute">Chưa có yêu cầu.</p>'}`}
 const allMachines=()=>[...new Set([...Object.keys(S.cfg.machines||{}),...S.cfg.groups.flatMap(g=>g.machines)])].sort(natural);
-const itemOpts=()=>Object.keys(S.items).sort(natural).map(k=>`<option value="${esc(k)}">${esc(S.items[k].name)}</option>`).join('');
+const itemOpts=cat=>Object.keys(S.items).filter(k=>!cat||catOf(S.items[k])===cat).sort(natural).map(k=>`<option value="${esc(k)}">${esc(S.items[k].name)}</option>`).join('');
+const useOf=code=>catOf(S.items[code])==='Linh kiện dự phòng'?'Thay thế':'Sử dụng tiêu hao';
 function resolveItem(v){v=String(v||'').trim().toLowerCase();if(!v)return null;return Object.keys(S.items).find(k=>k.toLowerCase()===v||String(S.items[k].barcode||'').toLowerCase()===v)||null}
 function resolveMachine(v){v=String(v||'').trim();if(!v)return null;const ms=allMachines(),lv=v.toLowerCase();
  let m=ms.find(x=>x.toLowerCase()===lv||dispName(x).toLowerCase()===lv);if(m)return m;
@@ -1285,15 +1286,16 @@ function ktReceivers(){const o=[];(S.cfg.groups||[]).filter(g=>g.dept==='KT').fo
 function recentReceivers(n){const o=[];S.tx.forEach(t=>{if(t.type==='OUT'&&t.to&&!o.includes(t.to))o.push(t.to)});return o.slice(0,n)}
 function directOutModal(){
  if(kkBlock())return;
- const ms=allMachines(),models=S.cfg.models||[],nrm=x=>String(x||'').trim().replace(/\s+/g,'_');let purpose='';
+ const ms=allMachines(),models=S.cfg.models||[],nrm=x=>String(x||'').trim().replace(/\s+/g,'_');let purpose='',cat='';
  const toolsOf=mo=>((models.find(m=>m.name===mo)||{}).tools||[]);
- openModal(`<h3>Xuất kho trực tiếp</h3><datalist id="dlI">${itemOpts()}</datalist><datalist id="dlM">${ms.map(m=>`<option value="${esc(dispName(m))}">`).join('')}</datalist>
+ openModal(`<h3>Xuất kho trực tiếp</h3><datalist id="dlI">${itemOpts()}</datalist><datalist id="dlU"></datalist><datalist id="dlM">${ms.map(m=>`<option value="${esc(dispName(m))}">`).join('')}</datalist>
  <div class="mute">Mục đích</div><div class="qc" id="dpu">${PURPOSES.map(p=>`<button type="button" class="chip" data-pu="${p}">${p}</button>`).join('')}</div>
  <div id="drm" hidden><label class="fld">Máy (gõ số máy)<input id="dm" list="dlM" autocomplete="off" inputmode="search" placeholder="Số máy"></label></div>
  <div id="dmw" hidden><label class="fld"><span id="dmol">Model</span><select id="dmo"><option value="">— chọn model —</option>${models.map(m=>`<option value="${esc(m.name)}">${esc(mlD(m.name))}${m.title?' · '+esc(m.title):''}</option>`).join('')}</select></label><div class="mute" id="dmh"></div><div class="qc" id="dtl"></div></div>
+ <div class="mute" style="margin-top:8px">Loại vật tư (chọn để chỉ hiện mã thuộc loại đó)</div><div class="qc" id="dcat">${catList().map(c=>`<button type="button" class="chip" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
  <label class="fld" style="margin-top:8px">Quét mã hoặc gõ mã vật tư<div class="row" style="margin:4px 0 0"><input id="dsc" list="dlI" autocomplete="off" placeholder="Quét bằng máy quét rồi Enter" style="flex:1;min-width:0"><button type="button" class="btn" id="dcam">📷</button></div></label>${camBox}
  <div id="dls" style="margin-top:6px"></div>
- <label class="fld">Người nhận<input id="dto" autocomplete="off" maxlength="40" placeholder="Tên người nhận"></label>
+ <label class="fld">Người nhận<input id="dto" list="dlU" autocomplete="off" maxlength="40" placeholder="Gõ tên hoặc mã nhân viên để tìm"></label>
  ${ktReceivers().length?`<div class="mute">Kỹ thuật</div><div class="qc">${ktReceivers().map(n=>`<button type="button" class="chip" data-to="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''}
  <div class="qc">${recentReceivers(5).map(n=>`<button type="button" class="chip" data-to="${esc(n)}">${esc(n)}</button>`).join('')}</div>
  <label class="fld"><span id="dnl">Ghi chú</span><input id="dn" maxlength="80"></label><div class="err" id="er"></div>
@@ -1302,7 +1304,7 @@ function directOutModal(){
  const slotOpts=mo=>'<option value="">Vị trí dao</option>'+toolsOf(mo).map(t=>`<option value="${esc(t.code)}">${esc(t.code)}${t.name?' · '+esc(t.name):''}</option>`).join('');
  const line=(code,qty,slot)=>{const id='dq'+(++stepN);const d=document.createElement('div');d.className='dl card';d.style.cssText='padding:8px;margin-top:6px';d.dataset.code=code;
   const st=invCalc()[code]?.stock;
-  d.innerHTML=`<div class="row" style="margin:0"><div style="flex:1;min-width:0"><b>${esc(code)}</b> ${esc(S.items[code]?.name||'')}<div class="mute">Tồn ${st} ${esc(S.items[code]?.unit||'')}</div></div><button type="button" class="btn sm dx">✕</button></div>${stepper(id,qty||1,'dq',[1,2,5,10])}
+  d.innerHTML=`<div class="row" style="margin:0"><div style="flex:1;min-width:0"><b>${esc(code)}</b> ${esc(S.items[code]?.name||'')}<div class="mute">Tồn ${st} ${esc(S.items[code]?.unit||'')} · <b>${useOf(code)}</b></div></div><button type="button" class="btn sm dx">✕</button></div>${stepper(id,qty||1,'dq',[1,2,5,10])}
   <div class="dxl" ${isTC()?'':'hidden'}><div class="row tight" style="margin-top:6px"><select class="dsl" style="flex:1;min-width:0">${slotOpts($('#dmo').value)}</select></div><input type="hidden" class="drs"><div class="mute" style="margin-top:6px">Lý do thay</div><div class="qc">${TC_REASONS.map(r=>`<button type="button" class="chip" data-dr="${esc(r)}">${esc(r)}</button>`).join('')}</div>
   <div class="row tight" style="margin-top:6px"><input class="drn" type="number" min="0" inputmode="numeric" placeholder="Đã chạy (pcs)" style="flex:1;min-width:0"><select class="dbk" style="flex:1;min-width:0"><option value="">Dao cũ trả về</option><option value="OK">Trả OK</option><option value="NG">Trả NG</option></select></div></div>`;
   if(slot)d.querySelector('.dsl').value=slot;
@@ -1330,11 +1332,12 @@ function directOutModal(){
  sc.addEventListener('change',()=>{const v=sc.value.trim();if(v&&resolveItem(v)&&addCode(v))sc.value=''});
  $('#dcam').onclick=()=>startCam(val=>{addCode(val)},$('#sm'));
  $('#dm').addEventListener('change',onMachine);$('#dmo').addEventListener('change',()=>{$('#dmh').textContent='';showTools()});
- mbox.onclick=e=>{const dr=e.target.closest('[data-dr]');if(dr){const w=dr.closest('.dl'),h=w.querySelector('.drs'),off=h.value===dr.dataset.dr;h.value=off?'':dr.dataset.dr;w.querySelectorAll('[data-dr]').forEach(c=>c.classList.toggle('on',!off&&c===dr));return}const t=e.target.closest('[data-to]'),p=e.target.closest('[data-pu]'),x=e.target.closest('.dx'),tb=e.target.closest('[data-tool]');
+ mbox.onclick=e=>{const ct=e.target.closest('[data-cat]');if(ct){cat=cat===ct.dataset.cat?'':ct.dataset.cat;document.querySelectorAll('#dcat .chip').forEach(c=>c.classList.toggle('on',!!cat&&c===ct));$('#dlI').innerHTML=itemOpts(cat);$('#dsc').placeholder=cat?'Chỉ hiện mã loại: '+cat:'Quét bằng máy quét rồi Enter';return}const dr=e.target.closest('[data-dr]');if(dr){const w=dr.closest('.dl'),h=w.querySelector('.drs'),off=h.value===dr.dataset.dr;h.value=off?'':dr.dataset.dr;w.querySelectorAll('[data-dr]').forEach(c=>c.classList.toggle('on',!off&&c===dr));return}const t=e.target.closest('[data-to]'),p=e.target.closest('[data-pu]'),x=e.target.closest('.dx'),tb=e.target.closest('[data-tool]');
   if(t)$('#dto').value=t.dataset.to;
   else if(p){purpose=p.dataset.pu;document.querySelectorAll('#dpu .chip').forEach(c=>c.classList.toggle('on',c===p));applyPurpose()}
   else if(tb){const tl=toolsOf($('#dmo').value).find(y=>y.code===tb.dataset.tool),k=tl&&resolveItem(nrm(tl.ic||tl.code));if(!k){$('#er').textContent='Dao '+tb.dataset.tool+' chưa có Code trong danh mục (điền Code ở Model_Dao rồi đồng bộ).';return}$('#er').textContent='';addCode(k)}
   else if(x)x.closest('.dl').remove()};
+ loadGU().then(us=>{const el=$('#dlU');if(el)el.innerHTML=us.filter(u=>u&&u.name).map(u=>`<option value="${esc(u.name)}">${esc(u.id||'')}</option>`).join('')});
  $('#mc').onclick=closeModal;
  $('#mok').onclick=async()=>{
   if(!needWho())return;if(!isKeeper()){toast('Chỉ thủ kho được xuất kho.');return}const er=$('#er');er.textContent='';
@@ -1350,7 +1353,7 @@ function directOutModal(){
   const to=($('#dto').value||'').trim();if(!to){er.textContent='Nhập người nhận.';return}
   const c=invCalc();for(const l of lines){const st=c[l.code]?.stock||0;if(l.qty>st){er.textContent='Không đủ tồn: '+l.code+' còn '+st+', xuất '+l.qty+'.';return}}
   $('#mok').disabled=true;stopCam();const base='d'+Date.now().toString(36)+uid();
-  try{for(const l of lines){const x={type:'OUT',code:l.code,qty:l.qty,machine:m||'',to,purpose,note};
+  try{for(const l of lines){const x={type:'OUT',code:l.code,qty:l.qty,machine:m||'',to,purpose,note,use:useOf(l.code)};
     if(mo&&(tc||purpose==='RW'||purpose==='Làm JIG')){x.model=mo;x.modelName=mlD(mo)}
     if(tc){if(l.slot)x.slot=l.slot;x.reason=l.reason;if(!noRun(l.reason))x.run=+l.run;if(l.back)x.back={qty:l.qty,status:l.back}}
     await addTx(x,'out_'+base+'_'+l.code)}
