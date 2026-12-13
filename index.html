@@ -1027,12 +1027,20 @@ function gGiveModal(r){
  mbox._ok=new Set();const ids=r.gauges||[];
  openModal(`<h3>Xuất pin / dưỡng · ${esc(r.machine?dispName(r.machine):'')}</h3><p class="mute">${esc(r.by)} yêu cầu${r.note?' · '+esc(r.note):''}. Quét từng mã rồi xác nhận. Xác nhận là ghi mượn cho người yêu cầu.</p>`+
  ids.map((g,i)=>{const u=gUsable(g);return`<div class="card" style="margin-top:6px;padding:8px 10px"><div class="mh"><b>${esc(g)} <span class="mute">${esc((S.gauges[g]||{}).nom||'')}</span></b><span class="tag IDLE" id="ln${i}">chưa quét</span></div>${u?`<div class="err">⚠ ${esc(u)}</div>`:`<div class="mute">${esc((S.gauges[g]||{}).model||'')}</div>`}</div>`}).join('')+
- `<button class="btn primary big" id="cb" style="width:100%;margin-top:8px">📷 QUÉT MÃ</button>${camBox}<input id="sc" placeholder="Hoặc gõ / máy quét: mã rồi Enter" autocomplete="off" style="width:100%;margin-top:6px"><div class="err" id="er"></div><div class="row"><button class="btn" id="mc">Huỷ</button><button class="btn primary" id="mok">XÁC NHẬN XUẤT</button></div>`);
+ `<button class="btn primary big" id="cb" style="width:100%;margin-top:8px">📷 QUÉT MÃ</button>${camBox}<datalist id="dlGv"></datalist><input id="sc" list="dlGv" placeholder="Gõ mã, tên hoặc quét (gợi ý nhanh), rồi Enter" autocomplete="off" style="width:100%;margin-top:6px"><div class="err" id="er"></div><div class="row"><button class="btn" id="mc">Huỷ</button><button class="btn primary" id="mok">XÁC NHẬN XUẤT</button></div>`);
  $('#mc').onclick=()=>{stopCam();closeModal()};
  const apply=val=>{const k=resolveGauge(val),i=k?ids.indexOf(k):-1;if(i<0||mbox._ok.has(i)){$('#sm').textContent='Mã "'+String(val||'').slice(0,40)+'" không khớp mã nào còn lại trong yêu cầu.';return false}
   mbox._ok.add(i);const el=$('#ln'+i);if(el){el.textContent='✓ đã quét';el.className='tag RUN'}$('#sm').textContent='';if(mbox._ok.size===ids.length)stopCam();return true};
- mbox._apply=apply;$('#sc').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();apply($('#sc').value);$('#sc').value=''}});
- $('#cb').onclick=()=>startCam(apply,$('#sm'));
+ mbox._apply=apply;
+ const lowg=x=>String(x==null?'':x).toLowerCase();
+ const findG=v=>{v=lowg(v).trim();if(!v)return[];const o=[];ids.forEach((g,i)=>{if(mbox._ok.has(i))return;const x=S.gauges[g]||{};if([g,x.nom,x.model].some(y=>lowg(y).includes(v)))o.push(i)});return o};
+ const refreshG=()=>{const d=$('#dlGv');if(d)d.innerHTML=ids.map((g,i)=>mbox._ok.has(i)?'':`<option value="${esc(g)}">${esc((S.gauges[g]||{}).nom||'')}</option>`).join('')};
+ refreshG();
+ $('#sc').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const v=$('#sc').value.trim(),m=findG(v),k=resolveGauge(v);
+   if((k==null||ids.indexOf(k)<0||mbox._ok.has(ids.indexOf(k)))&&m.length===1)apply(ids[m[0]]);else apply(v);$('#sc').value='';refreshG()}});
+ $('#sc').addEventListener('input',()=>{const v=$('#sc').value.trim(),sm=$('#sm');if(!sm)return;if(!v){sm.textContent='';return}const m=findG(v);
+   sm.textContent=m.length===1?'→ '+ids[m[0]]+' '+((S.gauges[ids[m[0]]]||{}).nom||'')+' · bấm Enter để xác nhận':m.length>1?m.length+' mã khớp, gõ thêm để chọn':'Không có mã nào khớp trong yêu cầu.'});
+ $('#cb').onclick=()=>{startCam(val=>{const ok=apply(val);refreshG();return ok},$('#sm'))};
  $('#mok').onclick=async()=>{if(!needWho())return;const er=$('#er');er.textContent='';
   const cur=S.reqs.find(x=>x.id===r.id);if(!cur||cur.status!=='PEND'){closeModal();toast('Yêu cầu đã được xử lý.');return}
   for(let i=0;i<ids.length;i++){if(!mbox._ok.has(i)){er.textContent='Chưa quét mã '+ids[i]+'.';return}const u=gUsable(ids[i]);if(u){er.textContent=ids[i]+': '+u+'. Dùng Từ chối nếu không giao.';return}}
@@ -1492,16 +1500,25 @@ function giveModal(id){if(kkBlock())return;
  const c=invCalc();mbox._ok=new Set();
  openModal(`<h3>Xuất kho · ${esc(r.machine?dispName(r.machine):'')}</h3><p class="mute">${esc(r.by)} yêu cầu${r.note?' · '+esc(r.note):''}. Bấm xác nhận là đồng ý xuất đúng số lượng bên dưới (có thể chỉnh nếu giao ít hơn). Quét mã chỉ là tuỳ chọn để đối chiếu. Chỉ trừ tồn khi bấm xác nhận.</p>`+
  r.lines.map((l,i)=>{const st=c[l.code]?c[l.code].stock:0;return`<div class="card" style="margin-top:6px;padding:8px 10px"><div class="mh"><b>${esc(l.code)} ${esc(itemName(l.code)||'(chưa có trong danh mục)')}</b><span class="tag IDLE" id="ln${i}">chưa đối chiếu</span></div><div class="mute">Tồn ${st} · yêu cầu ${l.qty}</div><div class="row" style="margin:6px 0 0;align-items:center"><span class="mute" style="flex:none">Giao</span>${stepper('gq'+i,Math.min(l.qty,Math.max(0,st)),'gq')}</div></div>`}).join('')+
- `${r.src==='TC'?'<div class="card" style="margin-top:6px;padding:8px 10px"><b>Dao cũ nhận lại</b> <span class="mute">(không bắt buộc)</span><div class="row" style="margin:6px 0 0"><input id="bq" type="number" min="0" inputmode="numeric" placeholder="Số lượng" style="flex:1;min-width:0"><select id="bs" style="flex:1"><option value="">Tình trạng</option><option>NG</option><option>OK</option></select></div></div>':''}<button class="btn big" id="cb" style="width:100%;margin-top:8px">📷 Quét mã đối chiếu (không bắt buộc)</button>${camBox}<input id="sc" placeholder="Hoặc gõ / máy quét: mã rồi Enter" autocomplete="off" style="width:100%;margin-top:6px"><div class="err" id="er"></div><div class="row"><button class="btn" id="mc">Huỷ</button><button class="btn primary" id="mok">Xác nhận đã giao</button></div>`);
+ `${r.src==='TC'?'<div class="card" style="margin-top:6px;padding:8px 10px"><b>Dao cũ nhận lại</b> <span class="mute">(không bắt buộc)</span><div class="row" style="margin:6px 0 0"><input id="bq" type="number" min="0" inputmode="numeric" placeholder="Số lượng" style="flex:1;min-width:0"><select id="bs" style="flex:1"><option value="">Tình trạng</option><option>NG</option><option>OK</option></select></div></div>':''}<button class="btn big" id="cb" style="width:100%;margin-top:8px">📷 Quét mã đối chiếu (không bắt buộc)</button>${camBox}<datalist id="dlGv"></datalist><input id="sc" list="dlGv" placeholder="Gõ mã, tên hoặc quét (gợi ý nhanh), rồi Enter" autocomplete="off" style="width:100%;margin-top:6px"><div class="err" id="er"></div><div class="row"><button class="btn" id="mc">Huỷ</button><button class="btn primary" id="mok">Xác nhận đã giao</button></div>`);
  $('#mc').onclick=closeModal;
  document.querySelectorAll('.gq').forEach((el,i)=>{el.dataset.i=i});
- const mark=i=>{const el=$('#ln'+i);if(el){el.textContent='✓ đã đối chiếu';el.className='tag RUN'}};
+ const lowc=x=>String(x==null?'':x).toLowerCase();
+ const findL=v=>{v=lowc(v).trim();if(!v)return[];const o=[];r.lines.forEach((l,i)=>{if(mbox._ok.has(i))return;const it=S.items[l.code]||{};if([l.code,it.name,it.barcode,it.spec].some(x=>lowc(x).includes(v)))o.push(i)});return o};
+ const refreshDl=()=>{const d=$('#dlGv');if(d)d.innerHTML=r.lines.map((l,i)=>mbox._ok.has(i)?'':`<option value="${esc(l.code)}">${esc((S.items[l.code]||{}).name||'')}</option>`).join('')};
+ const mark=i=>{const el=$('#ln'+i);if(el){el.textContent='✓ đã đối chiếu';el.className='tag RUN'}refreshDl()};
+ refreshDl();
  const apply=val=>{const v=String(val||'').trim().toLowerCase();if(!v)return false;
   for(let i=0;i<r.lines.length;i++){if(mbox._ok.has(i))continue;const it=S.items[r.lines[i].code]||{};
    if([r.lines[i].code,it.barcode].filter(Boolean).some(x=>String(x).toLowerCase()===v)){mbox._ok.add(i);mark(i);$('#sm').textContent='';if(mbox._ok.size===r.lines.length)stopCam();return true}}
   $('#sm').textContent='Mã "'+String(val).slice(0,40)+'" không khớp vật tư nào còn lại trong yêu cầu.';return false};
  mbox._apply=apply;
- $('#sc').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();apply($('#sc').value);$('#sc').value=''}});
+ $('#sc').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const v=$('#sc').value.trim(),m=findL(v);
+   const exact=r.lines.some((l,i)=>!mbox._ok.has(i)&&[l.code,(S.items[l.code]||{}).barcode].filter(Boolean).some(x=>lowc(x)===lowc(v)));
+   if(!exact&&m.length===1)apply(r.lines[m[0]].code);else apply(v);$('#sc').value=''}});
+ $('#sc').addEventListener('input',e=>{const v=$('#sc').value.trim(),sm=$('#sm');if(!sm)return;if(!v){sm.textContent='';return}const m=findL(v);
+   if(e.inputType==null||e.inputType==='insertReplacementText'){if(m.length&&r.lines.some((l,i)=>!mbox._ok.has(i)&&lowc(l.code)===lowc(v))){apply(v);$('#sc').value='';return}}
+   sm.textContent=m.length===1?'→ '+r.lines[m[0]].code+' '+((S.items[r.lines[m[0]].code]||{}).name||'')+' · bấm Enter để đối chiếu':m.length>1?m.length+' mã khớp, gõ thêm để chọn':'Không có mã nào khớp trong yêu cầu.'});
  $('#cb').onclick=()=>startCam(apply,$('#sm'));
  $('#mok').onclick=async()=>{
   if(!needWho())return;const given=[];let bad='';
