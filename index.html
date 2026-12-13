@@ -388,8 +388,11 @@ function stopModal(m){
  const stkTag=c=>{const v=stkOf(c);if(v==null)return v===undefined?' <span class="mute" style="font-size:11px">· chưa có trong kho</span>':'';const u=S.items[(tlOf(c).ic||c)]?.unit||'';return v<=0?' <span class="tag" style="background:#dc2626;color:#fff;font-weight:700;font-size:11px">HẾT</span>':` <span class="mute" style="font-size:11px">· tồn <b>${v}</b></span>`};
  const updStk=()=>{mbox.querySelectorAll('#tg [data-t]').forEach(b=>{const e=b.querySelector('.stk2');if(e)e.innerHTML=stkTag(b.dataset.t)});const tf=$('#tf');if(tf&&mbox._tl)tf.querySelectorAll('[data-tc] .stk3').forEach(e=>{e.innerHTML=stkTag(e.dataset.c)})};
  const eff=v=>v.own||mbox._rs||'';
+ const isTL=r=>/tool\s*life/i.test(r||'');
+ const autoFill=()=>{for(const[c,v]of mbox._tl.entries()){const r=eff(v),t=tlOf(c),life=t&&+t.life>0?+t.life:'';
+  if(isTL(r)){if(v.qty===''||v.qty==null||v.auto){v.qty=life;v.auto=life!==''}}else if(v.auto){v.qty='';v.auto=false}}};
  const chips=(cur,attr,c)=>tcList().map(r=>`<button type="button" class="chip${cur===r?' on':''}" ${attr}="${esc(r)}" data-c="${esc(c)}">${esc(r)}</button>`).join('');
- const drawTF=()=>{const tf=$('#tf');if(!tf)return;const ents=[...mbox._tl.entries()];
+ const drawTF=()=>{const tf=$('#tf');if(!tf)return;if(mbox._tl)autoFill();const ents=[...mbox._tl.entries()];
   const shared=ents.length?`<div class="mute" style="margin-top:8px;font-size:12px">Lý do thay (chung cho ${ents.length} dao)</div><div class="cq">${chips(mbox._rs,'data-rs','')}</div>`:'';
   tf.innerHTML=shared+ents.map(([c,v])=>{const t=tlOf(c),r=eff(v),need=r&&!noRun(r);return`<div class="card tcard" data-tc="${esc(c)}"><div class="row" style="margin:0;align-items:center;flex-wrap:nowrap;gap:6px"><div style="flex:1;min-width:0;font-size:12px;line-height:1.25"><b>${esc(c||'Dao')}</b> ${esc(t?(t.name||itemName(t.code)):'')}${t&&t.life?` <span class="mute">(${t.life})</span>`:''}<span class="stk3" data-c="${esc(c)}">${c!==''?stkTag(c):''}</span>${v.own?` <span class="tag" style="font-weight:700">${esc(v.own)}</span>`:''}${c===''?'<input class="tl" placeholder="Mã dao" style="width:100%;margin-top:4px" value="'+esc(v.code||'')+'">':''}</div>${need?`<input class="tq" data-c="${esc(c)}" type="number" min="0" inputmode="numeric" placeholder="pcs" value="${esc(v.qty||'')}">`:''}${c!==''?'<button type="button" class="btn sm" data-trm="'+esc(c)+'" style="flex:none;width:36px;min-width:36px;min-height:36px;padding:0" aria-label="Bỏ dao">✕</button>':''}</div>
    ${v.edit?`<div class="cq">${chips(v.own,'data-tr',c)}</div><button type="button" class="btn sm" data-tre="${esc(c)}" style="margin-top:5px;min-height:32px;font-size:12px">Dùng lý do chung</button>`:`<button type="button" class="mute" data-ted="${esc(c)}" style="background:none;border:0;padding:2px 0 0;font-size:11px;text-decoration:underline">đổi lý do</button>`}</div>`}).join('')+
@@ -398,22 +401,30 @@ function stopModal(m){
   $('#rg').style.display='none';mbox._tl=new Map();mbox._nt='';mbox._rs='';
   $('#rf').innerHTML=`<button class="btn" id="bk">← Lý do khác</button>
   <div class="fld" id="tlab">Chọn dao${model?' – model '+esc(model.name):' (model chưa có danh mục dao)'} <span class="mute">· chọn được nhiều dao</span></div>
-  <div class="tg2" id="tg">${tools.map(t=>`<button class="rb tb" data-t="${esc(t.code)}"><b>${esc(t.code)}</b> <span class="mute">${esc(t.name||itemName(t.code))}</span><span class="stk2">${stkTag(t.code)}</span></button>`).join('')}</div>
+  <div class="tg2" id="tg"></div><div id="tga"></div>
   <div id="tf"></div>`;
   $('#bk').onclick=reset;
-  if(!(S.loaded.items&&S.loaded.tx)){let k=0;const iv=setInterval(()=>{if(!document.body.contains($('#tg'))||++k>12){clearInterval(iv);return}if(S.loaded.items&&S.loaded.tx){updStk();clearInterval(iv)}},500)}
+  mbox._all=false;
+  const gone=t=>{const v=stkOf(t.code);return v!=null&&v<=0&&!mbox._tl.has(t.code)};
+  const drawTG=()=>{const hid=tools.filter(gone),show=mbox._all?tools:tools.filter(t=>!gone(t));
+   $('#tg').innerHTML=show.map(t=>`<button class="rb tb${mbox._tl.has(t.code)?' on':''}" data-t="${esc(t.code)}"><b>${esc(t.code)}</b> <span class="mute">${esc(t.name||itemName(t.code))}</span><span class="stk2">${stkTag(t.code)}</span></button>`).join('')||(tools.length?'<div class="mute">Mọi dao của model này đều hết tồn.</div>':'');
+   $('#tga').innerHTML=hid.length||mbox._all&&tools.some(t=>{const v=stkOf(t.code);return v!=null&&v<=0})?`<button type="button" class="mute" id="tgall" style="background:none;border:0;padding:6px 0;font-size:12px;text-decoration:underline">${mbox._all?'Ẩn dao hết tồn':'Hiện thêm '+hid.length+' dao hết tồn'}</button>`:''};
+  mbox._dtg=drawTG;
+  if(!(S.loaded.items&&S.loaded.tx)){let k=0;const iv=setInterval(()=>{if(!document.body.contains($('#tg'))||++k>12){clearInterval(iv);return}if(S.loaded.items&&S.loaded.tx){drawTG();updStk();clearInterval(iv)}},500)}
   if(!tools.length){mbox._tl.set('',{own:'',qty:'',code:''});drawTF()}
-  mbox.querySelectorAll('#tg .rb').forEach(b=>b.onclick=()=>{const c=b.dataset.t;
+  drawTG();
+  $('#tg').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;const c=b.dataset.t;
    if(mbox._tl.has(c)){mbox._tl.delete(c);b.classList.remove('on')}else{mbox._tl.set(c,{own:'',qty:''});b.classList.add('on')}
-   drawTF()});
+   drawTF();drawTG()};
+  $('#tga').onclick=e=>{if(e.target.closest('#tgall')){mbox._all=!mbox._all;drawTG()}};
   const tf=$('#tf');
   tf.onclick=e=>{const g=e.target.closest('[data-rs]'),r=e.target.closest('[data-tr]'),x=e.target.closest('[data-trm]'),ed=e.target.closest('[data-ted]'),er2=e.target.closest('[data-tre]');
    if(g){mbox._rs=g.dataset.rs;for(const v of mbox._tl.values())if(!v.own&&noRun(mbox._rs))v.qty='';drawTF()}
    else if(r){const v=mbox._tl.get(r.dataset.c);if(v){v.own=r.dataset.tr;if(noRun(v.own))v.qty='';drawTF()}}
    else if(ed){const v=mbox._tl.get(ed.dataset.ted);if(v){v.edit=true;drawTF()}}
    else if(er2){const v=mbox._tl.get(er2.dataset.tre);if(v){v.own='';v.edit=false;if(noRun(eff(v)))v.qty='';drawTF()}}
-   else if(x){const c=x.dataset.trm;mbox._tl.delete(c);const gb=mbox.querySelector('#tg [data-t="'+CSS.escape(c)+'"]');if(gb)gb.classList.remove('on');drawTF()}};
-  tf.oninput=e=>{const q=e.target.closest('.tq');if(q){const v=mbox._tl.get(q.dataset.c);if(v)v.qty=q.value}
+   else if(x){const c=x.dataset.trm;mbox._tl.delete(c);const gb=mbox.querySelector('#tg [data-t="'+CSS.escape(c)+'"]');if(gb)gb.classList.remove('on');drawTF();drawTG()}};
+  tf.oninput=e=>{const q=e.target.closest('.tq');if(q){const v=mbox._tl.get(q.dataset.c);if(v){v.qty=q.value;v.auto=false}}
    if(e.target.id==='nt')mbox._nt=e.target.value;
    const tl=e.target.closest('.tl');if(tl){const v=mbox._tl.get('');if(v)v.code=tl.value}}};
  mbox.querySelectorAll('#rg .rb').forEach(b=>b.onclick=()=>{
