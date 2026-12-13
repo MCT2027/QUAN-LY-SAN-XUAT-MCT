@@ -224,6 +224,14 @@ html{-webkit-text-size-adjust:100%}button,.btn,.chip,.pill,.sb,.ibtn,nav button,
 #xfpop .xfh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}#xfpop .xfx{border:0;background:none;font-size:16px;cursor:pointer;min-height:32px;min-width:32px}
 #xfpop .xfs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}#xfpop .xfr{display:flex;gap:6px;margin:6px 0}#xfpop .xfr input{flex:1;min-width:0}
 #xfpop .xfl{max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:4px 8px;margin:6px 0}#xfpop .xfl label{display:flex;gap:8px;align-items:center;padding:6px 0;font-size:14px}#xfpop .xfl input{min-height:0;width:18px;height:18px}
+
+#mbox .cq{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:4px}
+#mbox .cq .chip{min-height:36px;padding:4px 1px;font-size:11px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:clip;text-align:center;letter-spacing:-.2px;min-width:0}
+#mbox .tg2{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px}
+#mbox .tg2 .rb{min-height:38px;padding:4px 6px;font-size:12px;line-height:1.2;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#mbox .tg2 .rb b{font-size:12px}
+#mbox .tcard{padding:6px 8px;margin-top:6px}
+#mbox .tcard .tq{width:84px;flex:none;min-height:36px;padding:4px 6px;font-size:14px;text-align:center}
 </style>
 </head>
 <body>
@@ -378,16 +386,15 @@ function stopModal(m){
  const eff=v=>v.own||mbox._rs||'';
  const chips=(cur,attr,c)=>tcList().map(r=>`<button type="button" class="chip${cur===r?' on':''}" ${attr}="${esc(r)}" data-c="${esc(c)}">${esc(r)}</button>`).join('');
  const drawTF=()=>{const tf=$('#tf');if(!tf)return;const ents=[...mbox._tl.entries()];
-  const shared=ents.length?`<div class="mute" style="margin-top:10px">Lý do thay (chung cho ${ents.length} dao)</div><div class="qc">${chips(mbox._rs,'data-rs','')}</div>`:'';
-  tf.innerHTML=shared+ents.map(([c,v])=>{const t=tlOf(c),r=eff(v);return`<div class="card" data-tc="${esc(c)}" style="padding:8px;margin-top:8px"><div class="row" style="margin:0;align-items:center;flex-wrap:nowrap"><div style="flex:1;min-width:0"><b>${esc(c||'Dao')}</b> ${esc(t?(t.name||itemName(t.code)):'')}${t&&t.life?` <span class="mute">(chuẩn ${t.life} pcs)</span>`:''}${v.own?` <span class="tag" style="font-weight:700">${esc(v.own)}</span>`:''}${c===''?'<input class="tl" placeholder="Mã dao" style="width:100%;margin-top:4px" value="'+esc(v.code||'')+'">':''}</div>${c!==''?'<button type="button" class="btn sm" data-trm="'+esc(c)+'" style="flex:none;width:44px;min-width:44px;padding:0" aria-label="Bỏ dao">✕</button>':''}</div>
-   ${r&&!noRun(r)?`<input class="tq" data-c="${esc(c)}" type="number" min="0" inputmode="numeric" placeholder="Đã gia công bằng dao cũ (pcs)" value="${esc(v.qty||'')}" style="width:100%;margin-top:6px">`:''}
-   ${v.edit?`<div class="qc" style="margin-top:6px">${chips(v.own,'data-tr',c)}</div><button type="button" class="btn sm" data-tre="${esc(c)}" style="margin-top:6px">Dùng lý do chung</button>`:`<button type="button" class="mute" data-ted="${esc(c)}" style="background:none;border:0;padding:6px 0;text-decoration:underline">đổi lý do dao này</button>`}</div>`}).join('')+
+  const shared=ents.length?`<div class="mute" style="margin-top:8px;font-size:12px">Lý do thay (chung cho ${ents.length} dao)</div><div class="cq">${chips(mbox._rs,'data-rs','')}</div>`:'';
+  tf.innerHTML=shared+ents.map(([c,v])=>{const t=tlOf(c),r=eff(v),need=r&&!noRun(r);return`<div class="card tcard" data-tc="${esc(c)}"><div class="row" style="margin:0;align-items:center;flex-wrap:nowrap;gap:6px"><div style="flex:1;min-width:0;font-size:12px;line-height:1.25"><b>${esc(c||'Dao')}</b> ${esc(t?(t.name||itemName(t.code)):'')}${t&&t.life?` <span class="mute">(${t.life})</span>`:''}${v.own?` <span class="tag" style="font-weight:700">${esc(v.own)}</span>`:''}${c===''?'<input class="tl" placeholder="Mã dao" style="width:100%;margin-top:4px" value="'+esc(v.code||'')+'">':''}</div>${need?`<input class="tq" data-c="${esc(c)}" type="number" min="0" inputmode="numeric" placeholder="pcs" value="${esc(v.qty||'')}">`:''}${c!==''?'<button type="button" class="btn sm" data-trm="'+esc(c)+'" style="flex:none;width:36px;min-width:36px;min-height:36px;padding:0" aria-label="Bỏ dao">✕</button>':''}</div>
+   ${v.edit?`<div class="cq">${chips(v.own,'data-tr',c)}</div><button type="button" class="btn sm" data-tre="${esc(c)}" style="margin-top:5px;min-height:32px;font-size:12px">Dùng lý do chung</button>`:`<button type="button" class="mute" data-ted="${esc(c)}" style="background:none;border:0;padding:2px 0 0;font-size:11px;text-decoration:underline">đổi lý do</button>`}</div>`}).join('')+
   (ents.length?`<label class="fld">Ghi chú${sel==='ST06'?' (bắt buộc)':''}<input id="nt" maxlength="200" value="${esc(mbox._nt||'')}"></label>`:'')};
  const showTools=()=>{
   $('#rg').style.display='none';mbox._tl=new Map();mbox._nt='';mbox._rs='';
   $('#rf').innerHTML=`<button class="btn" id="bk">← Lý do khác</button>
   <div class="fld" id="tlab">Chọn dao${model?' – model '+esc(model.name):' (model chưa có danh mục dao)'} <span class="mute">· chọn được nhiều dao</span></div>
-  <div class="rgrid" id="tg" style="margin-top:8px">${tools.map(t=>`<button class="rb tb" data-t="${esc(t.code)}"><b style="font-size:15px">${esc(t.code)}</b><br><span class="mute">${esc(t.name||itemName(t.code))}</span></button>`).join('')}</div>
+  <div class="tg2" id="tg">${tools.map(t=>`<button class="rb tb" data-t="${esc(t.code)}"><b>${esc(t.code)}</b> <span class="mute">${esc(t.name||itemName(t.code))}</span></button>`).join('')}</div>
   <div id="tf"></div>`;
   $('#bk').onclick=reset;
   if(!tools.length){mbox._tl.set('',{own:'',qty:'',code:''});drawTF()}
@@ -506,7 +513,8 @@ let myId=null;
 function applyMine(){
  if(S.autoDone||!myId||!S.cfg.groups.length)return;S.autoDone=true;
  const mine=S.cfg.groups.filter(g=>(S.cfg.members?.[g.dept+'|'+g.name]||[]).includes(myId));
- if(mine.length){const g=mine.find(x=>x.dept===S.dept)||mine[0];S.dept=g.dept;S.group=g.id;S.tab='work'}}
+ if(mine.length){const g=mine.find(x=>x.dept===S.dept)||mine[0];S.dept=g.dept;S.group=g.id;S.tab='work'}
+ else if(S.remote&&S.role==='keeper'){S.tab='inv'}}
 async function hydrate(){if(!user)return;const els=[...document.querySelectorAll('[data-pid]')];if(!els.length)return;
  const ps=await user.profiles([...new Set(els.map(e=>e.dataset.pid))]);els.forEach(e=>e.textContent=ps[e.dataset.pid]?.name||'Người dùng')}
 function mesCard(){
@@ -2211,7 +2219,7 @@ function localDb(){
 (async()=>{
  S.dept=load('mct_dept')==='KT'?'KT':'SL';S.ctx=shiftOfNow();$('#dt').value=S.ctx.date;$('#sh').value=S.ctx.shift;S.group=load('mct_grp_'+S.dept);render();
  try{db=await claude.use('db');user=await claude.use('user')}catch(e){db=null}
- if(!db||typeof db.doc!=='function'){db=null;user=null;try{const R=await connectRemote();if(R){db=R.db;user=R.user;S.remote=true;S.role=R.role;if(R.me&&!who()){$('#who').value=R.me.name;store('mct_who',R.me.name);$('#infp').hidden=true}}}catch(e){db=null}}
+ if(!db||typeof db.doc!=='function'){db=null;user=null;try{const R=await connectRemote();if(R){db=R.db;user=R.user;S.remote=true;S.role=R.role;if(R.me){myId=R.me.id;$('#who').value=R.me.name;$('#who').readOnly=true;store('mct_who',R.me.name);$('#infp').hidden=true;const lo=document.createElement('button');lo.className='btn sm';lo.textContent='Đăng xuất / đổi người';lo.onclick=()=>{store('mct_pw','');store('mct_id','');store('mct_who','');location.reload()};$('#infp').appendChild(lo)}}}catch(e){db=null}}
  if(user){try{const me=await user.me();myId=me.id;if(me.name&&!who()){$('#who').value=me.name;store('mct_who',me.name);$('#infp').hidden=true}}catch(e){}}
  if(user){isAdmin=!!(user.canEdit&&user.canEdit());const w=user.can&&user.can('data.write');canWrite=w!==false}
  if(!db||(typeof db.doc!=='function')){db=localDb();S.local=true;isAdmin=true;canWrite=true;myId=myId||'local'}
