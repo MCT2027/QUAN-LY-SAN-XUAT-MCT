@@ -213,6 +213,17 @@ details.kd>summary::-webkit-details-marker{display:none}details.kd[open]>summary
 html{-webkit-text-size-adjust:100%}button,.btn,.chip,.pill,.sb,.ibtn,nav button,select,input{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 @media(pointer:coarse){#mbox .chip{min-height:42px;padding:6px 14px}#mbox .btn.sm{min-height:42px}nav button{min-height:40px}.ibtn{min-width:40px;min-height:40px}.top .btn.sm{min-height:40px}.chip{min-height:38px}}
 #mbox{-webkit-overflow-scrolling:touch}#mbox .row,#mbox .qc{min-width:0}#mbox .qc{display:flex;flex-wrap:wrap;gap:6px}
+
+.stk .m{display:none}.stk .w{display:table-cell}.stk td,.stk th{padding:5px 8px;white-space:nowrap}.stk td.nm{white-space:normal;min-width:240px}.stk td .mute{font-size:12px}
+@media(max-width:700px){.stk .w{display:none}.stk .m{display:table-cell}.stk span.m{display:inline}.stk td,.stk th{padding:8px 6px}.stk td.m:first-child{white-space:normal}}
+@media(min-width:701px){.stk span.m{display:none}}
+
+.xfb{border:0;background:none;color:var(--mute);font-size:12px;line-height:1;padding:2px 3px;margin-left:2px;cursor:pointer;min-width:24px;min-height:24px;border-radius:6px}.xfb.on{color:var(--acc);font-weight:800;background:rgba(37,99,235,.12)}
+@media(pointer:coarse){.xfb{min-width:32px;min-height:32px}}
+#xfpop{position:fixed;z-index:40;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.28);padding:10px;max-height:70vh;overflow:auto;font-weight:400;text-transform:none}
+#xfpop .xfh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}#xfpop .xfx{border:0;background:none;font-size:16px;cursor:pointer;min-height:32px;min-width:32px}
+#xfpop .xfs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}#xfpop .xfr{display:flex;gap:6px;margin:6px 0}#xfpop .xfr input{flex:1;min-width:0}
+#xfpop .xfl{max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:4px 8px;margin:6px 0}#xfpop .xfl label{display:flex;gap:8px;align-items:center;padding:6px 0;font-size:14px}#xfpop .xfl input{min-height:0;width:18px;height:18px}
 </style>
 </head>
 <body>
@@ -1138,13 +1149,71 @@ function stockRows(){
   if(S.kg==='LOW')return c[k].stock<=(+it.min||0);if(S.kg!=='ALL'&&catOf(it)!==S.kg)return false;
   return!q||(k+' '+it.name+' '+(it.barcode||'')+' '+(it.spec||'')).toLowerCase().includes(q)});
  return list.map(k=>{const it=S.items[k],x=c[k],low=x.stock<=(+it.min||0);
-  return`<tr data-a="item" data-c="${esc(k)}" style="cursor:pointer"><td><b>${esc(k)}</b><div class="mute">${esc(it.name)}${it.spec?' · '+esc(it.spec):''}</div></td><td class="n"><b>${x.stock}</b> ${esc(it.unit||'')}${low?' <span class="tag warn">thấp</span>':''}<div class="mute">min ${+it.min||0}</div></td><td class="n">${money(x.stock*(+it.price||0))}</td></tr>`}).join('')||'<tr><td colspan="4" class="mute">Không có mã nào.</td></tr>'}
+  const mn=+it.min||0,tg=low?'<span class="tag warn">thấp</span>':'',nm=esc(it.name)+(it.spec?' · '+esc(it.spec):'');
+  return`<tr data-a="item" data-c="${esc(k)}" style="cursor:pointer"><td class="m"><b>${esc(k)}</b><div class="mute">${nm}</div></td><td class="w"><b>${esc(k)}</b></td><td class="w nm">${nm}</td><td class="n"><b>${x.stock}</b> ${esc(it.unit||'')}<span class="m"> ${tg}<div class="mute">min ${mn}</div></span></td><td class="w">${tg}</td><td class="w n mute">${mn}</td><td class="n">${money(x.stock*(+it.price||0))}</td></tr>`}).join('')||'<tr><td colspan="7" class="mute">Không có mã nào.</td></tr>'}
+/* Lọc / sắp xếp kiểu Excel cho bảng class="xf" data-xf="khoá" (chỉ thao tác trên giao diện, không đụng dữ liệu) */
+const XF={st:{},cur:null};
+const xfTxt=c=>(c.innerText||c.textContent||'').replace(/\s+/g,' ').trim();
+const xfNum=s=>{let m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\D+(\d{1,2}):(\d{2}))?/.exec(s);if(m)return Date.UTC(+m[3],+m[2]-1,+m[1],+(m[4]||0),+(m[5]||0));
+ m=/^[+-]?[\d.,]+/.exec(s);if(!m)return null;let t=m[0];t=/^[+-]?\d{1,3}(\.\d{3})+$/.test(t)?t.replace(/\./g,''):t.replace(',','.');t=+t;return isFinite(t)?t:null};
+const xfPure=s=>/^[+-]?[\d.,]+\s*(%|[A-Za-zÀ-ỹ]{0,6})?$/.test(s)||/^(\d{1,2})\/(\d{1,2})\/(\d{4})/.test(s);
+function xfInfo(t){const hr=[...t.querySelectorAll('tr')].find(r=>r.querySelector('th'));if(!hr)return null;
+ const ths=[...hr.children],rows=[...t.querySelectorAll('tr')].filter(r=>r!==hr&&!r.querySelector('th')&&r.children.length===ths.length);return{hr,ths,rows}}
+function xfColStat(rows,i){const v=rows.map(r=>xfTxt(r.children[i])).filter(x=>x&&x!=='–');const nm=v.length&&v.filter(xfPure).length>=0.8*v.length&&v.some(x=>xfNum(x)!=null);return{num:nm,vals:[...new Set(v)]}}
+function xfApply(t,force){const key=t.dataset.xf;if(!key)return;const st=XF.st[key]||(XF.st[key]={f:{},s:null}),inf=xfInfo(t);if(!inf)return;
+ inf.ths.forEach((th,i)=>{if(th.offsetParent===null)return;let b=th.querySelector('.xfb');if(!b){b=document.createElement('button');b.type='button';b.className='xfb';b.dataset.xfi=i;b.textContent='▾';b.setAttribute('aria-label','Lọc cột');th.appendChild(b)}
+  b.classList.toggle('on',!!(st.f[i]||(st.s&&st.s.i===i)))});
+ if(!Object.keys(st.f).length&&!st.s&&!force)return;
+ inf.rows.forEach((r,k)=>{if(r.dataset.xo==null)r.dataset.xo=k});
+ const fc=Object.keys(st.f).map(i=>({i:+i,f:st.f[i],num:xfColStat(inf.rows,+i).num}));
+ inf.rows.forEach(r=>{let ok=true;for(const c of fc){const tx=xfTxt(r.children[c.i]),f=c.f;
+   if(f.txt&&!tx.toLowerCase().includes(f.txt.toLowerCase()))ok=false;
+   if(f.ex&&f.ex.includes(tx))ok=false;
+   if(c.num&&(f.min!=null||f.max!=null)){const n=xfNum(tx);if(n==null||(f.min!=null&&n<f.min)||(f.max!=null&&n>f.max))ok=false}}
+  r.style.display=ok?'':'none'});
+ let ord=inf.rows.slice();
+ if(st.s){const i=st.s.i,d=st.s.dir,num=xfColStat(inf.rows,i).num;
+  ord.sort((a,b)=>{const x=xfTxt(a.children[i]),y=xfTxt(b.children[i]);let c;
+   if(num){const p=xfNum(x),q=xfNum(y);if(p==null&&q==null)c=0;else if(p==null)return 1;else if(q==null)return -1;else c=p-q}
+   else c=x.localeCompare(y,'vi',{numeric:true});
+   return(c||(+a.dataset.xo-+b.dataset.xo))*d})}
+ else ord.sort((a,b)=>+a.dataset.xo-+b.dataset.xo);
+ ord.forEach(r=>r.parentNode.appendChild(r))}
+let xfT=0;const xfAll=force=>{clearTimeout(xfT);xfT=setTimeout(()=>{xfMo.disconnect();try{document.querySelectorAll('table.xf').forEach(t=>xfApply(t,force))}finally{xfMo.observe(document.body,{childList:true,subtree:true})}},30)};
+const xfMo=new MutationObserver(()=>xfAll(false));
+function xfClose(){const p=document.getElementById('xfpop');if(p)p.remove();XF.cur=null}
+function xfOpen(btn){xfClose();const th=btn.closest('th'),t=btn.closest('table'),key=t.dataset.xf,i=+btn.dataset.xfi,inf=xfInfo(t);if(!inf)return;
+ const st=XF.st[key]||(XF.st[key]={f:{},s:null}),f=st.f[i]||{},cs=xfColStat(inf.rows,i),title=(th.childNodes[0]&&th.childNodes[0].textContent||'Cột').trim()||'Cột';
+ const vals=cs.vals.sort((a,b)=>a.localeCompare(b,'vi',{numeric:true})).slice(0,60);
+ const p=document.createElement('div');p.id='xfpop';XF.cur={key,i};
+ p.innerHTML=`<div class="xfh"><b>${esc(title)}</b><button type="button" data-xfa="close" class="xfx">✕</button></div>
+ <div class="xfs"><button type="button" class="chip${st.s&&st.s.i===i&&st.s.dir===1?' on':''}" data-xfa="asc">↑ ${cs.num?'Nhỏ → lớn':'A → Z'}</button><button type="button" class="chip${st.s&&st.s.i===i&&st.s.dir===-1?' on':''}" data-xfa="desc">↓ ${cs.num?'Lớn → nhỏ':'Z → A'}</button></div>
+ ${cs.num?`<div class="xfr"><input data-xfa="min" inputmode="decimal" placeholder="Từ" value="${f.min!=null?f.min:''}"><input data-xfa="max" inputmode="decimal" placeholder="Đến" value="${f.max!=null?f.max:''}"></div>`:`<input data-xfa="txt" placeholder="Chứa…" value="${esc(f.txt||'')}" style="width:100%">`}
+ ${vals.length&&vals.length<=60?`<div class="xfl">${vals.map(v=>`<label><input type="checkbox" data-xfa="ck" value="${esc(v)}" ${f.ex&&f.ex.includes(v)?'':'checked'}> ${esc(v.length>40?v.slice(0,40)+'…':v)}</label>`).join('')}</div>`:''}
+ <div class="xfs"><button type="button" class="btn sm" data-xfa="clr">Xoá lọc cột</button><button type="button" class="btn sm primary" data-xfa="close">Xong</button></div>`;
+ document.body.appendChild(p);const r=btn.getBoundingClientRect(),w=Math.min(280,innerWidth-16);p.style.width=w+'px';p.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';const tp=Math.max(8,Math.min(r.bottom+4,innerHeight-160));p.style.top=tp+'px';p.style.maxHeight=(innerHeight-tp-12)+'px'}
+function xfSet(mut){const c=XF.cur;if(!c)return;const st=XF.st[c.key]||(XF.st[c.key]={f:{},s:null});const f=st.f[c.i]||{};mut(st,f);
+ if(!f.txt&&f.min==null&&f.max==null&&!(f.ex&&f.ex.length))delete st.f[c.i];else st.f[c.i]=f;
+ const t=document.querySelector(`table.xf[data-xf="${c.key}"]`);if(t){xfMo.disconnect();xfApply(t,true);xfMo.observe(document.body,{childList:true,subtree:true})}}
+document.addEventListener('click',e=>{const b=e.target.closest('.xfb');if(b){e.stopPropagation();xfOpen(b);return}
+ const a=e.target.closest('#xfpop [data-xfa]');
+ if(!a){if(!e.target.closest('#xfpop'))xfClose();return}
+ const k=a.dataset.xfa;if(k==='close'){xfClose();return}
+ if(k==='asc'||k==='desc'){const d=k==='asc'?1:-1;xfSet(st=>{st.s=(st.s&&st.s.i===XF.cur.i&&st.s.dir===d)?null:{i:XF.cur.i,dir:d}});document.querySelectorAll('#xfpop [data-xfa=asc],#xfpop [data-xfa=desc]').forEach(x=>x.classList.remove('on'));const st=XF.st[XF.cur.key];if(st.s)a.classList.add('on');return}
+ if(k==='clr'){xfSet((st,f)=>{for(const x in f)delete f[x];if(st.s&&st.s.i===XF.cur.i)st.s=null});xfClose()}});
+document.addEventListener('input',e=>{const a=e.target.closest&&e.target.closest('#xfpop [data-xfa]');if(!a)return;const k=a.dataset.xfa;
+ if(k==='txt')xfSet((s,f)=>{f.txt=a.value.trim()});
+ else if(k==='min'||k==='max')xfSet((s,f)=>{const v=a.value.trim()===''?null:+String(a.value).replace(',','.');f[k]=v!=null&&isFinite(v)?v:null})});
+document.addEventListener('change',e=>{const a=e.target.closest&&e.target.closest('#xfpop [data-xfa=ck]');if(!a)return;
+ xfSet((s,f)=>{f.ex=f.ex||[];const i=f.ex.indexOf(a.value);if(a.checked&&i>=0)f.ex.splice(i,1);if(!a.checked&&i<0)f.ex.push(a.value)})});
+xfMo.observe(document.body,{childList:true,subtree:true});
+xfAll(false);
 function invStock(){
  const c=invCalc(),ks=Object.keys(S.items);let val=0,low=0;ks.forEach(k=>{val+=c[k].stock*(+S.items[k].price||0);if(c[k].stock<=(+S.items[k].min||0))low++});
  return`<div class="kpis"><div class="kpi"><div class="kl">Số mã</div><div class="kpv">${ks.length}</div></div><div class="kpi"><div class="kl">Giá trị tồn</div><div class="kpv">${money(val)}</div></div><div class="kpi"><div class="kl">Dưới tối thiểu</div><div class="kpv" style="color:${low?'var(--warn)':'inherit'}">${low}</div></div></div>
  <div class="chips" style="padding:6px 0!important">${['ALL','LOW',...catList()].map(g=>`<button class="chip ${S.kg===g?'on':''}" data-a="kg" data-k="${esc(g)}">${g==='ALL'?'Tất cả':g==='LOW'?'Dưới mức':esc(g)}</button>`).join('')}</div>
  <input id="ksearch" placeholder="Tìm mã, tên, barcode…" value="${esc(S.kq)}" style="width:100%;margin-bottom:6px">
- <div class="card scroll" style="padding:4px 8px"><table><thead><tr><th>Mã / tên</th><th class="n">Tồn kho</th><th class="n">Giá trị</th></tr></thead><tbody id="klist">${stockRows()}</tbody></table></div>
+ <div class="card scroll" style="padding:4px 8px"><table class="stk xf" data-xf="stock"><thead><tr><th class="m">Mã / tên</th><th class="w">Mã</th><th class="w">Tên · quy cách</th><th class="n">Tồn kho</th><th class="w">Trạng thái</th><th class="w n">Min</th><th class="n">Giá trị</th></tr></thead><tbody id="klist">${stockRows()}</tbody></table></div>
  <p class="mute">Tồn kho = nhập − xuất ± điều chỉnh.</p><div class="row"><button class="btn" data-a="kho" data-k="rep" data-go="vrep">📊 Báo cáo vật tư</button></div>${kkCard()}`}
 function itemModal(code){
  const it=S.items[code];if(!it)return;const x=invCalc()[code],h=S.tx.filter(t=>t.code===code).slice(0,15);
@@ -1219,7 +1288,7 @@ document.addEventListener('change',async e=>{if(e.target.id!=='kkfile')return;co
  try{const r=kkParse(XLSX.read(await f.arrayBuffer(),{type:'array'}));window._kk=r;
   const dl=r.lines.filter(x=>x.d!==0);
   out.innerHTML=`<div style="margin-top:8px"><b>${r.n}</b> mã đã đếm · <b>${r.nd}</b> mã lệch · ${Object.keys(S.items).length-r.n} mã chưa đếm (giữ tồn sổ)</div>`+
-   (dl.length?`<div class="card scroll" style="padding:4px 8px;margin-top:6px"><table><thead><tr><th>Mã</th><th class="n">Sổ</th><th class="n">Đếm</th><th class="n">Lệch</th></tr></thead><tbody>${dl.slice(0,40).map(x=>`<tr><td>${esc(x.code)}<div class="mute">${esc(x.note)}</div></td><td class="n">${x.book}</td><td class="n">${x.counted}</td><td class="n"><b style="color:${x.d<0?'var(--stop)':'var(--run)'}">${x.d>0?'+':''}${x.d}</b></td></tr>`).join('')}</tbody></table>${dl.length>40?'<div class="mute">…và '+(dl.length-40)+' mã nữa</div>':''}</div>`:'')+
+   (dl.length?`<div class="card scroll" style="padding:4px 8px;margin-top:6px"><table class="xf" data-xf="kk_dl"><thead><tr><th>Mã</th><th class="n">Sổ</th><th class="n">Đếm</th><th class="n">Lệch</th></tr></thead><tbody>${dl.slice(0,40).map(x=>`<tr><td>${esc(x.code)}<div class="mute">${esc(x.note)}</div></td><td class="n">${x.book}</td><td class="n">${x.counted}</td><td class="n"><b style="color:${x.d<0?'var(--stop)':'var(--run)'}">${x.d>0?'+':''}${x.d}</b></td></tr>`).join('')}</tbody></table>${dl.length>40?'<div class="mute">…và '+(dl.length-40)+' mã nữa</div>':''}</div>`:'')+
    r.warns.map(w=>'<div class="banner" style="background:#fff4d6;margin-top:6px">⚠ '+esc(w)+'</div>').join('')+
    (r.errs.length?`<div class="err" style="margin-top:6px">Có ${r.errs.length} lỗi, sửa file rồi tải lại:<br>${r.errs.slice(0,15).map(esc).join('<br>')}</div>`:`<div class="row"><button class="btn primary" data-kk="apply">Chốt kiểm kê</button></div>`)
  }catch(x){out.innerHTML='<div class="err">Không đọc được file: '+esc(x.message||x)+'</div>'}});
@@ -1527,11 +1596,11 @@ function invRep(){
   const lines=Object.entries(st).sort((a,b)=>b[1].n-a[1].n);
   dao=`<h3 style="margin:12px 0 6px;font-size:14px">Thay dao &amp; tuổi thọ</h3><div class="card"><div class="mute">${nT} dao thay trong kỳ (phiếu thay dao và xuất trực tiếp).</div>
   <b>Lý do thay</b>${repH(Object.entries(rs).sort((a,b)=>b[1]-a[1]).map(([k,v])=>({l:esc(k),v})),x=>x+' cái','#e67e22')}</div>
-  <div class="card scroll" style="padding:4px 8px;margin-top:8px"><table><tr><th>Mã / tên</th><th class="n">Lần thay</th><th class="n">Đã chạy TB</th><th class="n">Chuẩn</th><th class="n">% chuẩn</th></tr>${lines.map(([c,a])=>{const avg=a.rn?a.run/a.rn:null,pc=avg!=null&&a.std?avg/a.std*100:null;return`<tr data-a="kitem" data-k="${esc(c)}"><td><b>${esc(c)}</b> ${esc(itemName(c))}</td><td class="n">${a.n}</td><td class="n">${avg!=null?Math.round(avg):'–'}</td><td class="n">${a.std||'–'}</td><td class="n" style="${pc!=null&&pc<70?'color:#c0392b;font-weight:600':''}">${pc!=null?Math.round(pc)+'%':'–'}</td></tr>`}).join('')||'<tr><td colspan="5" class="mute">Chưa có phiếu thay dao trong kỳ.</td></tr>'}</table></div>
+  <div class="card scroll" style="padding:4px 8px;margin-top:8px"><table class="xf" data-xf="rpt_dao"><tr><th>Mã / tên</th><th class="n">Lần thay</th><th class="n">Đã chạy TB</th><th class="n">Chuẩn</th><th class="n">% chuẩn</th></tr>${lines.map(([c,a])=>{const avg=a.rn?a.run/a.rn:null,pc=avg!=null&&a.std?avg/a.std*100:null;return`<tr data-a="kitem" data-k="${esc(c)}"><td><b>${esc(c)}</b> ${esc(itemName(c))}</td><td class="n">${a.n}</td><td class="n">${avg!=null?Math.round(avg):'–'}</td><td class="n">${a.std||'–'}</td><td class="n" style="${pc!=null&&pc<70?'color:#c0392b;font-weight:600':''}">${pc!=null?Math.round(pc)+'%':'–'}</td></tr>`}).join('')||'<tr><td colspan="5" class="mute">Chưa có phiếu thay dao trong kỳ.</td></tr>'}</table></div>
   <p class="mute">Đã chạy TB = số pcs người thay dao ghi lúc dừng máy; Chuẩn lấy từ Model_Dao theo model đang chạy. Dưới 70% chuẩn tô đỏ (dao hỏng sớm hoặc ghi sai).</p>`}
  // chi tiết từng nhóm
  const gBlock=Object.entries(G).sort((a,b)=>b[1].clV-a[1].clV).map(([g,a])=>`<h2>${esc(g)}</h2><div class="kpis"><div class="kpi"><div class="kl">Tồn cuối</div><div class="kpv">${a.cl}</div><div class="ks">${a.n} mã · ${money(a.clV)} đ</div></div><div class="kpi"><div class="kl">Nhập</div><div class="kpv">${a.in}</div><div class="ks">${money(a.inV)} đ</div></div><div class="kpi"><div class="kl">Xuất</div><div class="kpv">${a.out}</div><div class="ks">${money(a.outV)} đ</div></div></div>
-  <div class="card scroll" style="padding:4px 8px"><table><tr><th>Mã / tên</th><th class="n">Đầu</th><th class="n">Nhập</th><th class="n">Xuất</th><th class="n">Cuối</th><th class="n">Min</th><th class="n">Giá trị</th></tr>${a.items.map(k=>`<tr data-a="kitem" data-k="${esc(k)}"><td><b>${esc(k)}</b> ${esc(itemName(k))}</td><td class="n">${o[k].op}</td><td class="n">${o[k].in}</td><td class="n">${o[k].out}</td><td class="n" style="${o[k].cl<=0?'color:#c0392b;font-weight:600':''}">${o[k].cl}</td><td class="n">${+S.items[k].min||''}</td><td class="n">${money(o[k].cl*P(k))}</td></tr>`).join('')}</table></div>${g==='Tool'?dao:''}`).join('');
+  <div class="card scroll" style="padding:4px 8px"><table class="xf" data-xf="rpt_${esc(g)}"><tr><th>Mã / tên</th><th class="n">Đầu</th><th class="n">Nhập</th><th class="n">Xuất</th><th class="n">Cuối</th><th class="n">Min</th><th class="n">Giá trị</th></tr>${a.items.map(k=>`<tr data-a="kitem" data-k="${esc(k)}"><td><b>${esc(k)}</b> ${esc(itemName(k))}</td><td class="n">${o[k].op}</td><td class="n">${o[k].in}</td><td class="n">${o[k].out}</td><td class="n" style="${o[k].cl<=0?'color:#c0392b;font-weight:600':''}">${o[k].cl}</td><td class="n">${+S.items[k].min||''}</td><td class="n">${money(o[k].cl*P(k))}</td></tr>`).join('')}</table></div>${g==='Tool'?dao:''}`).join('');
  const seg=(a,items,cur)=>`<div class="seg">${items.map(([k,n])=>`<button data-a="${a}" data-k="${esc(k)}" class="${cur===k?'on':''}">${n}</button>`).join('')}</div>`;
  const pill=(k,n,on)=>`<button class="pill ${on?'on':''}" data-a="rs" data-k="${esc(k)}">${n}</button>`;
  const dm=x=>x.slice(8)+'/'+x.slice(5,7)+'/'+x.slice(0,4),pl=R.f.slice(0,7)===R.e.slice(0,7)&&R.f.slice(8)==='01'&&R.e===fmtDate(new Date(+R.e.slice(0,4),+R.e.slice(5,7),0))?R.f.slice(5,7)+'/'+R.f.slice(0,4):dm(R.f)+' – '+dm(R.e);
@@ -1554,8 +1623,8 @@ function invUse(){
  const T=(o,f)=>Object.entries(o).sort((a,b)=>b[1].v-a[1].v||b[1].n-a[1].n);
  return`<div class="chips" style="padding:0 0 6px!important">${[[7,'7 ngày'],[30,'30 ngày'],[0,'Tất cả']].map(([d,n])=>`<button class="chip ${S.kp===d?'on':''}" data-a="kp" data-k="${d}">${n}</button>`).join('')}</div>
  <div class="kpis"><div class="kpi"><div class="kl">Số vật tư đã xuất</div><div class="kpv">${use.reduce((n,t)=>n+t.qty,0)}</div></div><div class="kpi"><div class="kl">Chi phí</div><div class="kpv">${money(tot)}</div></div><div class="kpi"><div class="kl">Số máy</div><div class="kpv">${Object.keys(byM).length}</div></div></div>
- <h2>Theo máy</h2><div class="card scroll" style="padding:4px 8px"><table><tr><th>Máy</th><th class="n">Số dao</th><th class="n">Chi phí</th></tr>${T(byM).map(([m,o])=>`<tr><td><b>${esc(dispName(m))}</b></td><td class="n">${o.n}</td><td class="n">${money(o.v)}</td></tr>`).join('')||'<tr><td colspan="3" class="mute">Chưa có phiếu xuất cho máy.</td></tr>'}</table></div>
- <h2>Theo mã dao</h2><div class="card scroll" style="padding:4px 8px"><table><tr><th>Mã</th><th class="n">Số dao</th><th class="n">Chi phí</th></tr>${T(byI).map(([c,o])=>`<tr><td><b>${esc(c)}</b> ${esc(itemName(c)||'(chưa có trong danh mục)')}</td><td class="n">${o.n}</td><td class="n">${money(o.v)}</td></tr>`).join('')||'<tr><td colspan="3" class="mute">Chưa có.</td></tr>'}</table></div>
+ <h2>Theo máy</h2><div class="card scroll" style="padding:4px 8px"><table class="xf" data-xf="use_m"><tr><th>Máy</th><th class="n">Số dao</th><th class="n">Chi phí</th></tr>${T(byM).map(([m,o])=>`<tr><td><b>${esc(dispName(m))}</b></td><td class="n">${o.n}</td><td class="n">${money(o.v)}</td></tr>`).join('')||'<tr><td colspan="3" class="mute">Chưa có phiếu xuất cho máy.</td></tr>'}</table></div>
+ <h2>Theo mã dao</h2><div class="card scroll" style="padding:4px 8px"><table class="xf" data-xf="use_i"><tr><th>Mã</th><th class="n">Số dao</th><th class="n">Chi phí</th></tr>${T(byI).map(([c,o])=>`<tr><td><b>${esc(c)}</b> ${esc(itemName(c)||'(chưa có trong danh mục)')}</td><td class="n">${o.n}</td><td class="n">${money(o.v)}</td></tr>`).join('')||'<tr><td colspan="3" class="mute">Chưa có.</td></tr>'}</table></div>
  <p class="mute">Tính từ các phiếu xuất đã xác nhận có ghi máy, gồm cả yêu cầu tự sinh từ phần thay dao. Chi phí = đơn giá trong danh mục; mã chưa có trong danh mục tính 0.</p>`}
 function histRows(){const q=(S.kq||'').trim().toLowerCase();
  return S.tx.filter(t=>(S.kh==='ALL'||t.type===S.kh)&&(!q||(t.code+' '+itemName(t.code)+' '+(t.machine||'')+' '+(t.by||'')).toLowerCase().includes(q))).slice(0,150).map(txRow).join('')||'<tr><td colspan="6" class="mute">Không có.</td></tr>'}
