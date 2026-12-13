@@ -322,10 +322,11 @@ async function doChangeModel(m,model){
  await db.doc('state/'+m).update({model,by:who()})}
 async function doStop(m,p){
  const now=Date.now(),date=fmtDate(new Date(now)),{ref,d}=await getLog(m,date),id=uid();
- d.stops.push({id,reason:p.reason,start:now,end:null,note:p.note||'',tool:p.tool||null,tools:p.tools&&p.tools.length>1?p.tools:null,model:S.state[m]?.model||'',by:who()});
+ const mdl=p.model!==undefined&&p.model!==null?p.model:(S.state[m]?.model||'');
+ d.stops.push({id,reason:p.reason,start:now,end:null,note:p.note||'',tool:p.tool||null,tools:p.tools&&p.tools.length>1?p.tools:null,model:mdl,by:who()});
  await ref.set(d);
  await db.doc('state/'+m).set({machine:m,status:'STOP',model:S.state[m]?.model||'',since:now,reason:p.reason,openStop:{date,id},by:who()});
- if(p.tool){try{await db.doc('inv_req/tc_'+id).set({id:'tc_'+id,at:now,by:who(),byId:myId||null,machine:m,src:'TC',stopId:id,status:'PEND',lines:(p.tools&&p.tools.length?p.tools:[p.tool]).map(t=>({code:t.ic||t.code,qty:1,slot:t.code,reason:t.reason||'',run:t.qty!=null?t.qty:null})),reason:p.tool.reason||'',run:p.tool.qty!=null?p.tool.qty:null,model:S.state[m]?.model||'',modelName:ml(S.state[m]?.model),stopNote:p.note||'',note:(p.tools&&p.tools.length>1?'Thay '+p.tools.length+' dao: '+p.tools.map(t=>t.code+' ('+(t.reason||'')+(t.qty!=null?', '+t.qty+' pcs':'')+')').join('; '):'Thay dao: '+(p.tool.reason||'')+(p.tool.qty!=null?' · đã chạy '+p.tool.qty+' pcs':''))+(S.state[m]?.model?' · '+ml(S.state[m].model):'')});toast('Đã gửi yêu cầu '+(p.tools&&p.tools.length>1?p.tools.length+' dao':'dao '+p.tool.code)+' cho thủ kho.')}catch(e){toast('Đã ghi dừng máy nhưng chưa gửi được yêu cầu cho thủ kho.')}}}
+ if(p.tool){try{await db.doc('inv_req/tc_'+id).set({id:'tc_'+id,at:now,by:who(),byId:myId||null,machine:m,src:'TC',stopId:id,status:'PEND',lines:(p.tools&&p.tools.length?p.tools:[p.tool]).map(t=>({code:t.ic||t.code,qty:1,slot:t.code,reason:t.reason||'',run:t.qty!=null?t.qty:null})),reason:p.tool.reason||'',run:p.tool.qty!=null?p.tool.qty:null,model:mdl,modelName:ml(mdl),stopNote:p.note||'',note:(p.tools&&p.tools.length>1?'Thay '+p.tools.length+' dao: '+p.tools.map(t=>t.code+' ('+(t.reason||'')+(t.qty!=null?', '+t.qty+' pcs':'')+')').join('; '):'Thay dao: '+(p.tool.reason||'')+(p.tool.qty!=null?' · đã chạy '+p.tool.qty+' pcs':''))+(mdl?' · '+ml(mdl):'')});toast('Đã gửi yêu cầu '+(p.tools&&p.tools.length>1?p.tools.length+' dao':'dao '+p.tool.code)+' cho thủ kho.')}catch(e){toast('Đã ghi dừng máy nhưng chưa gửi được yêu cầu cho thủ kho.')}}}
 async function doRun(m,endTs,edited,note){
  const st=S.state[m],{ref,d}=await getLog(m,st.openStop.date),s=d.stops.find(x=>x.id===st.openStop.id);
  if(s){s.end=endTs;if(edited)s.edit={by:who(),at:Date.now(),note:note||''};await ref.set(d)}
@@ -373,7 +374,7 @@ function modelModal(m){
  $('#mok').onclick=async()=>{const v=readModel();if(!v){$('#er').textContent='Chọn hoặc nhập model.';return}$('#mok').disabled=true;await doChangeModel(m,v);closeModal()}}
 
 function stopModal(m){
- const model=getModel(S.state[m]?.model),tools=model?.tools||[];let sel='';
+ let model=getModel(S.state[m]?.model),tools=model?.tools||[],cm=S.state[m]?.model||'';let sel='';
  if(db&&typeof subInv==='function')subInv();
  openModal(`<h3>${esc(m)} · Dừng máy <span class="mute">(${esc(mlD(S.state[m]?.model))})</span></h3>
  <div class="rgrid" id="rg">${REASONS.map(r=>`<button class="rb" data-r="${r.code}">${esc(r.name)}</button>`).join('')}</div>
@@ -400,7 +401,7 @@ function stopModal(m){
  const showTools=()=>{
   $('#rg').style.display='none';mbox._tl=new Map();mbox._nt='';mbox._rs='';
   $('#rf').innerHTML=`<button class="btn" id="bk">← Lý do khác</button>
-  <div class="fld" id="tlab">Chọn dao${model?' – model '+esc(model.name):' (model chưa có danh mục dao)'} <span class="mute">· chọn được nhiều dao</span></div>
+  <div class="fld" id="tlab">Model <select id="mdsel" style="max-width:100%;font-weight:700">${(S.cfg.models.some(x=>x.name===cm)||!cm?'':`<option value="${esc(cm)}" selected>${esc(mlD(cm))} (chưa có danh mục dao)</option>`)+S.cfg.models.map(x=>`<option value="${esc(x.name)}"${x.name===cm?' selected':''}>${esc(mlD(x.name))}</option>`).join('')}</select> <span class="mute">· đổi nếu máy đã sang model khác</span></div><div class="mute" style="margin:2px 0">Chọn dao · chọn được nhiều dao</div>
   <div class="tg2" id="tg"></div><div id="tga"></div>
   <div id="tf"></div>`;
   $('#bk').onclick=reset;
@@ -410,6 +411,7 @@ function stopModal(m){
    $('#tg').innerHTML=show.map(t=>`<button class="rb tb${mbox._tl.has(t.code)?' on':''}" data-t="${esc(t.code)}"><b>${esc(t.code)}</b> <span class="mute">${esc(t.name||itemName(t.code))}</span><span class="stk2">${stkTag(t.code)}</span></button>`).join('')||(tools.length?'<div class="mute">Mọi dao của model này đều hết tồn.</div>':'');
    $('#tga').innerHTML=hid.length||mbox._all&&tools.some(t=>{const v=stkOf(t.code);return v!=null&&v<=0})?`<button type="button" class="mute" id="tgall" style="background:none;border:0;padding:6px 0;font-size:12px;text-decoration:underline">${mbox._all?'Ẩn dao hết tồn':'Hiện thêm '+hid.length+' dao hết tồn'}</button>`:''};
   mbox._dtg=drawTG;
+  $('#mdsel').onchange=()=>{cm=$('#mdsel').value;model=getModel(cm);tools=model?.tools||[];mbox._tl=new Map();mbox._all=false;if(!tools.length)mbox._tl.set('',{own:'',qty:'',code:''});drawTG();drawTF()};
   if(!(S.loaded.items&&S.loaded.tx)){let k=0;const iv=setInterval(()=>{if(!document.body.contains($('#tg'))||++k>12){clearInterval(iv);return}if(S.loaded.items&&S.loaded.tx){drawTG();updStk();clearInterval(iv)}},500)}
   if(!tools.length){mbox._tl.set('',{own:'',qty:'',code:''});drawTF()}
   drawTG();
@@ -447,7 +449,7 @@ function stopModal(m){
     const t=tlOf(code);
     tls.push({code,name:t?.name||itemName(code)||'',ic:t?.ic||'',std:t?.life||0,reason:rs,qty:noRun(rs)?null:+v.qty})}
    tool=tls[0]}
-  $('#mok').disabled=true;await doStop(m,{reason:sel,note:nt,tool,tools:tls});closeModal()}}
+  $('#mok').disabled=true;await doStop(m,{reason:sel,note:nt,tool,tools:tls,model:cm});closeModal()}}
 
 function runModal(m){
  const st=S.state[m],now=new Date();
@@ -1271,7 +1273,7 @@ function kkCard(){
  if(!isKeeper())return kkOn()?'<div class="banner" style="margin-top:8px;background:#fff4d6">⚠ Kho đang kiểm kê, tạm dừng nhập và xuất.</div>':'';
  const on=kkOn();
  if(!on)return`<div class="card" style="margin-top:10px"><h3>Kiểm kê</h3><p class="mute">Bấm tải file: app khoá nhập/xuất, xuất file Excel có sẵn tồn sổ. Đếm kho, điền cột Inventory (và Note nếu lệch), rồi tải file lên để chốt.</p><div class="row tight"><button class="btn primary" data-kk="start">⬇ Bắt đầu kiểm kê (tải file)</button></div><div id="kkout"></div></div>`;
- return`<div class="card" style="margin-top:10px;border:2px solid var(--warn)"><h3>Đang kiểm kê</h3><p class="mute">Bắt đầu ${new Date(S.kk.at).toLocaleString('vi-VN')} bởi ${esc(S.kk.by||'')}. Nhập/xuất/điều chỉnh đang tạm dừng.</p><div class="row tight"><button class="btn" data-kk="again">⬇ Tải lại file</button><button class="btn primary" data-kk="up">⬆ Tải file đã đếm</button><button class="btn danger" data-kk="cancel">Huỷ kiểm kê</button></div><input type="file" id="kkfile" accept=".xlsx,.xls" style="display:none"><div id="kkout"></div></div>`}
+ return`<div class="card" style="margin-top:10px;border:2px solid var(--warn)"><h3>Đang kiểm kê</h3><p class="mute">Bắt đầu ${new Date(S.kk.at).toLocaleString('vi-VN')} bởi ${esc(S.kk.by||'')}. Nhập/xuất/điều chỉnh đang tạm dừng.</p>${S.kkBusy?`<div style="margin:8px 0"><b>Đang ghi ${S.kkBusy.i}/${S.kkBusy.n} dòng…</b><div style="height:12px;border-radius:6px;background:var(--line,#e5e7eb);overflow:hidden;margin-top:6px"><div style="height:100%;width:${S.kkBusy.n?Math.round(100*S.kkBusy.i/S.kkBusy.n):0}%;background:#2563eb"></div></div><div class="mute" style="margin-top:6px">Vui lòng <b>không đóng, không tải lại trang, không bấm Huỷ</b> cho tới khi hiện "Đã chốt kiểm kê".</div></div>`:`<div class="row tight"><button class="btn" data-kk="again">⬇ Tải lại file</button><button class="btn primary" data-kk="up">⬆ Tải file đã đếm</button><button class="btn danger" data-kk="cancel">Huỷ kiểm kê</button></div>`}<input type="file" id="kkfile" accept=".xlsx,.xls" style="display:none"><div id="kkout"></div></div>`}
 function kkFile(){
  const c=invCalc(),ks=Object.keys(S.items).sort(natural);
  const rows=[['Code','Tên','Nhóm','ĐVT','Tồn sổ','Inventory (số đếm)','Gap','Note (bắt buộc nếu lệch)']];
@@ -1315,15 +1317,16 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-kk]'
    await db.doc('inv_req/kk_lock').set(doc);S.kk=doc;kkFile();toast('Đã khoá kho và tải file kiểm kê.')}catch(x){t.disabled=false;toast('Lỗi: '+(x.message||x))}return}
  if(a==='again'){if(!kkOn())return;if(!window.XLSX){toast('Chưa tải được thư viện Excel.');return}kkFile();return}
  if(a==='up'){if(!kkOn())return;const f=document.getElementById('kkfile');if(f){f.value='';f.click()}return}
- if(a==='cancel'){if(!kkOn())return;if(!confirm('Huỷ đợt kiểm kê và mở khoá kho? Chưa ghi nhận số đếm nào.'))return;t.disabled=true;
+ if(a==='cancel'){if(!kkOn()||S.kkBusy)return;if(!confirm('Huỷ đợt kiểm kê và mở khoá kho? Chưa ghi nhận số đếm nào.'))return;t.disabled=true;
   try{await db.doc('inv_req/kk_lock').update({status:'OFF',closedAt:Date.now(),closedBy:who(),cancelled:true});toast('Đã huỷ kiểm kê, kho mở lại.')}catch(x){t.disabled=false;toast('Lỗi: '+(x.message||x))}return}
  if(a==='apply'){const r=window._kk;if(!r||r.errs.length||!kkOn()||S.kk.kkId!==r.id)return;t.disabled=true;
   try{const day=new Date().toLocaleDateString('vi-VN',{day:'2-digit',month:'2-digit'}),list=[];
    r.lines.filter(x=>x.d!==0).forEach(x=>{const d=mkTx({type:'ADJ',code:x.code,qty:x.d,note:'Kiểm kê '+day+': '+x.note,kk:r.id,book:x.book,counted:x.counted},'kk_'+r.id+'_'+x.code);list.push({path:'inv_tx/'+d.id,data:d})});
-   if(list.length)await bulkSet(list,(i,n)=>{if(out)out.textContent='Đang ghi '+i+'/'+n+'…'});
+   S.kkBusy={i:0,n:list.length+2};window.onbeforeunload=()=>'Đang ghi kiểm kê, thoát sẽ bị dở dang.';rr();
+   if(list.length)await bulkSet(list,(i,n)=>{S.kkBusy={i,n:list.length+2};if(out)out.textContent='Đang ghi '+i+'/'+n+'…';rr()});
    await db.doc('inv_req/kk_'+r.id).set({id:'kk_'+r.id,kind:'KK',status:'KK',at:Date.now(),by:who(),byId:myId||null,kkId:r.id,lines:r.lines.map(x=>({c:x.code,b:x.book,n:x.counted,t:x.note}))});
    await db.doc('inv_req/kk_lock').update({status:'OFF',closedAt:Date.now(),closedBy:who(),counted:r.n,diff:r.nd});
-   window._kk=null;toast('Đã chốt kiểm kê: '+r.n+' mã đã đếm, '+r.nd+' mã lệch. Kho mở lại.')}catch(x){t.disabled=false;toast('Lỗi: '+(x.message||x)+'. Bấm lại để ghi tiếp (ghi lặp không bị trùng).')}}});
+   S.kkBusy=null;window.onbeforeunload=null;window._kk=null;toast('Đã chốt kiểm kê: '+r.n+' mã đã đếm, '+r.nd+' mã lệch. Kho mở lại.')}catch(x){S.kkBusy=null;window.onbeforeunload=null;rr();t.disabled=false;toast('Lỗi: '+(x.message||x)+'. Bấm lại để ghi tiếp (ghi lặp không bị trùng).')}}});
 document.addEventListener('change',e=>{const id=e.target.id;if(id==='rpsel'){repPeriod(e.target.value);rr();return}if(id==='rgrsel'){S.rgr=e.target.value;rr();return}if(id==='rpf'||id==='rpt'){if(id==='rpf')S.rf=e.target.value;else S.rt=e.target.value;S.rp='';rr()}});
 document.addEventListener('change',async e=>{if(e.target.id!=='kkfile')return;const f=e.target.files[0],out=document.getElementById('kkout');if(!f||!out)return;
  if(!window.XLSX){out.innerHTML='<div class="err">Chưa tải được thư viện đọc Excel.</div>';return}
@@ -1344,12 +1347,12 @@ function adjModal(code,cur){
   await addTx({type:'ADJ',code,qty:d,note:'Kiểm kê: '+n});closeModal();toast('Đã ghi điều chỉnh '+(d>0?'+':'')+d)}}
 const mkTx=(t,id)=>({id:id||'t'+Date.now().toString(36)+uid(),at:Date.now(),by:who(),byId:myId||null,price:+S.items[t.code]?.price||0,machine:'',note:'',...t});
 async function addTx(t,id){const d=mkTx(t,id);await db.doc('inv_tx/'+d.id).set(d);return d}
-async function bulkSet(list,prog){if(typeof db.batch==='function'){for(let i=0;i<list.length;i+=20){await db.batch(list.slice(i,i+20).map(x=>({op:'set',path:x.path,data:x.data})));if(prog)prog(Math.min(i+20,list.length),list.length)}}else{for(let i=0;i<list.length;i++){await db.doc(list[i].path).set(list[i].data);if(prog)prog(i+1,list.length)}}}
+async function bulkSet(list,prog){if(typeof db.batch==='function'){for(let i=0;i<list.length;i+=40){await db.batch(list.slice(i,i+40).map(x=>({op:'set',path:x.path,data:x.data})));if(prog)prog(Math.min(i+40,list.length),list.length)}}else{for(let i=0;i<list.length;i++){await db.doc(list[i].path).set(list[i].data);if(prog)prog(i+1,list.length)}}}
 function invReq(){
  const keeper=isKeeper();
  const rows=S.reqs.slice(0,60).map(r=>{const st=r.status==='PEND'?'<span class="tag warn">Chờ xuất</span>':r.status==='DONE'?'<span class="tag RUN">Đã xuất</span>':'<span class="tag STOP">Từ chối</span>';
   return`<div class="card" style="margin-top:6px;padding:8px 10px"><div class="mh"><b>${esc(r.machine?dispName(r.machine):'(không máy)')}${r.src==='TC'?' <span class="tag IDLE">Thay dao</span>':''}${r.kind==='GAUGE'?' <span class="tag IDLE">Pin/dưỡng</span>':''}</b>${st}</div><div class="mute">${esc(r.by||'')} · ${new Date(r.at).toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</div>
-  <div style="margin-top:4px">${gl(r)}${(r.status==='DONE'&&r.given?r.given:r.lines).map(l=>`<div>${esc(l.code)} ${esc(itemName(l.code))} <b>× ${l.qty}</b></div>`).join('')}</div>${r.note?`<div class="mute">${esc(r.note)}</div>`:''}${r.status!=='PEND'&&r.handler?`<div class="mute">${r.status==='DONE'?'Xuất':'Từ chối'} bởi ${esc(r.handler)}</div>`:''}
+  <div style="margin-top:4px">${gl(r)}${(r.status==='DONE'&&r.given?r.given:r.lines).map(l=>`<div>${esc(l.code)} ${esc(itemName(l.code))} <b>× ${l.qty}</b>${l.from?` <span class="mute">(thay cho ${esc(l.from)})</span>`:''}</div>`).join('')}</div>${r.note?`<div class="mute">${esc(r.note)}</div>`:''}${r.status!=='PEND'&&r.handler?`<div class="mute">${r.status==='DONE'?'Xuất':'Từ chối'} bởi ${esc(r.handler)}</div>`:''}
   ${r.status==='PEND'&&keeper?`<div class="row"><button class="btn sm" data-a="rejreq" data-id="${esc(r.id)}">Từ chối</button><button class="btn sm primary" data-a="givereq" data-id="${esc(r.id)}">Xuất (quét mã)</button></div>`:''}</div>`}).join('');
  return`<button class="btn primary big" style="width:100%" data-a="newreq">+ Tạo yêu cầu xuất</button>${canWrite?'<button class="btn big" style="width:100%;margin-top:6px" data-a="greq">📐 Yêu cầu lấy pin / dưỡng đo</button>':''}${rows||'<p class="mute">Chưa có yêu cầu.</p>'}`}
 const allMachines=()=>[...new Set([...Object.keys(S.cfg.machines||{}),...S.cfg.groups.flatMap(g=>g.machines)])].sort(natural);
@@ -1440,9 +1443,11 @@ function directOutModal(){
   if(slot)d.querySelector('.dsl').value=slot;
   $('#dls').appendChild(d);return d};
  const slotFor=code=>{const t=toolsOf($('#dmo').value).find(t=>nrm(t.ic||t.code)===code);return t?t.code:''};
- const showTools=()=>{const mo=$('#dmo').value,tl=toolsOf(mo),have=new Set([...document.querySelectorAll('.dl')].map(d=>d.dataset.code)),fl=tl.filter(t=>{const k=resolveItem(nrm(t.ic||t.code));return !(k&&have.has(k))});
+ let showAllT=false;
+ const showTools=()=>{const mo=$('#dmo').value,tl=toolsOf(mo),have=new Set([...document.querySelectorAll('.dl')].map(d=>d.dataset.code)),fl0=tl.filter(t=>{const k=resolveItem(nrm(t.ic||t.code));return !(k&&have.has(k))});
+  const cv=(S.loaded.items&&S.loaded.tx)?invCalc():null,gone=t=>{if(!cv)return false;const k=resolveItem(nrm(t.ic||t.code));return !!(k&&cv[k]&&cv[k].stock<=0)},stv=t=>{if(!cv)return null;const k=resolveItem(nrm(t.ic||t.code));return k&&cv[k]?cv[k].stock:null},hid=fl0.filter(gone),fl=showAllT?fl0:fl0.filter(t=>!gone(t));
   $('#dscw').hidden=isTC();
-  $('#dtl').innerHTML=isTC()&&!tl.length?'<div class="mute" style="width:100%">'+(mo?'Model này chưa có dao trong Model_Dao. Điền Code dao ở Model_Dao rồi đồng bộ, hoặc chọn mục đích khác.':'Chọn máy / model để hiện danh sách dao.')+'</div>':isTC()&&tl.length?'<div class="mute" style="width:100%">Dao của model (bấm để thêm'+(fl.length<tl.length?', đã thêm '+(tl.length-fl.length)+'/'+tl.length:'')+'):</div>'+fl.map(t=>`<button type="button" class="chip" data-tool="${esc(t.code)}">${esc(t.code)} ${esc(t.name||itemName(nrm(t.ic||t.code))||'')}</button>`).join(''):'';
+  $('#dtl').innerHTML=isTC()&&!tl.length?'<div class="mute" style="width:100%">'+(mo?'Model này chưa có dao trong Model_Dao. Điền Code dao ở Model_Dao rồi đồng bộ, hoặc chọn mục đích khác.':'Chọn máy / model để hiện danh sách dao.')+'</div>':isTC()&&tl.length?'<div class="mute" style="width:100%">Dao của model (bấm để thêm'+(fl0.length<tl.length?', đã thêm '+(tl.length-fl0.length)+'/'+tl.length:'')+'):</div>'+fl.map(t=>`<button type="button" class="chip" data-tool="${esc(t.code)}">${esc(t.code)} ${esc(t.name||itemName(nrm(t.ic||t.code))||'')}${gone(t)?' <span class="tag" style="background:#dc2626;color:#fff;font-size:11px">HẾT</span>':stv(t)!=null?' <span class="mute" style="font-size:11px">· tồn <b>'+stv(t)+'</b></span>':''}</button>`).join('')+(hid.length||showAllT&&fl0.some(gone)?`<button type="button" class="mute" data-toolall="1" style="background:none;border:0;padding:6px 0;font-size:12px;text-decoration:underline">${showAllT?'Ẩn dao hết tồn':'Hiện thêm '+hid.length+' dao hết tồn'}</button>`:''):'';
   document.querySelectorAll('.dl').forEach(d=>{const sl=d.querySelector('.dsl');if(sl)sl.value=slotFor(d.dataset.code)})};
  const renderPu=()=>{$('#dpu').innerHTML=cat?PU_CAT(cat).map(p=>cchip('p',p,p===purpose,'data-pu')).join('')+mgr('p'):'<span class="mute">Chọn loại vật tư trước.</span>'};
  const applyPurpose=()=>{const tc=isTC();$('#drm').hidden=!tc;$('#dmw').hidden=!(tc||purpose==='RW'||purpose==='Làm JIG');
@@ -1476,6 +1481,7 @@ function directOutModal(){
    renderPu();applyPurpose();$('#dsc').placeholder=cat?'Chỉ hiện mã loại: '+cat:'Quét bằng máy quét rồi Enter';return}const dr=e.target.closest('[data-dr]');if(dr){const w=dr.closest('.dl'),h=w.querySelector('.drs'),off=h.value===dr.dataset.dr;h.value=off?'':dr.dataset.dr;w.querySelectorAll('[data-dr]').forEach(c=>c.classList.toggle('on',!off&&c===dr));return}const t=e.target.closest('[data-to]'),p=e.target.closest('[data-pu]'),x=e.target.closest('.dx'),tb=e.target.closest('[data-tool]');
   if(t)$('#dto').value=t.dataset.to;
   else if(p){purpose=p.dataset.pu;document.querySelectorAll('#dpu .chip').forEach(c=>c.classList.toggle('on',c===p));applyPurpose()}
+  else if(e.target.closest('[data-toolall]')){showAllT=!showAllT;showTools()}
   else if(tb){const tl=toolsOf($('#dmo').value).find(y=>y.code===tb.dataset.tool),k=tl&&resolveItem(nrm(tl.ic||tl.code));if(!k){$('#er').textContent='Dao '+tb.dataset.tool+' chưa có Code trong danh mục (điền Code ở Model_Dao rồi đồng bộ).';return}$('#er').textContent='';addCode(k)}
   else if(x){x.closest('.dl').remove();showTools()}};
  loadGU().then(us=>{const el=$('#dlU');if(el)el.innerHTML=us.filter(u=>u&&u.name).map(u=>`<option value="${esc(u.name)}">${esc(u.id||'')}</option>`).join('')});
@@ -1531,37 +1537,51 @@ function giveModal(id){if(kkBlock())return;
  const r=S.reqs.find(x=>x.id===id);if(!r||r.status!=='PEND')return;
  if(!isAdmin&&myId&&r.byId===myId){toast('Không được tự xác nhận xuất yêu cầu của chính mình.');return}
  if(r.kind==='GAUGE'){gGiveModal(r);return}
- const c=invCalc();mbox._ok=new Set();
+ const c=invCalc();mbox._ok=new Set();mbox._sub={};
+ const ec=i=>mbox._sub[i]||r.lines[i].code;
+ const lcIn=i=>{const l=r.lines[i],code=ec(i),st=c[code]?c[code].stock:0,sb=code!==l.code;return`<div class="mh"><b>${esc(code)} ${esc(itemName(code)||'(chưa có trong danh mục)')}</b><span class="tag IDLE" id="ln${i}">chưa đối chiếu</span></div>${sb?`<div class="mute">thay cho <b>${esc(l.code)}</b> ${esc(itemName(l.code))}</div>`:''}<div class="mute">Tồn ${st} · yêu cầu ${l.qty}</div><div class="row" style="margin:6px 0 0;align-items:center"><span class="mute" style="flex:none">Giao</span><div style="flex:1;min-width:0">${stepper('gq'+i,Math.min(l.qty,Math.max(0,st)),'gq')}</div></div><div class="row tight" style="margin:6px 0 0"><button type="button" class="btn sm" data-sub="${i}">Đổi mã</button>${sb?`<button type="button" class="btn sm" data-subx="${i}">Về mã gốc</button>`:''}</div><div id="sp${i}"></div>`};
  openModal(`<h3>Xuất kho · ${esc(r.machine?dispName(r.machine):'')}</h3><p class="mute">${esc(r.by)} yêu cầu${r.note?' · '+esc(r.note):''}. Bấm xác nhận là đồng ý xuất đúng số lượng bên dưới (có thể chỉnh nếu giao ít hơn). Quét mã chỉ là tuỳ chọn để đối chiếu. Chỉ trừ tồn khi bấm xác nhận.</p>`+
- r.lines.map((l,i)=>{const st=c[l.code]?c[l.code].stock:0;return`<div class="card" style="margin-top:6px;padding:8px 10px"><div class="mh"><b>${esc(l.code)} ${esc(itemName(l.code)||'(chưa có trong danh mục)')}</b><span class="tag IDLE" id="ln${i}">chưa đối chiếu</span></div><div class="mute">Tồn ${st} · yêu cầu ${l.qty}</div><div class="row" style="margin:6px 0 0;align-items:center"><span class="mute" style="flex:none">Giao</span>${stepper('gq'+i,Math.min(l.qty,Math.max(0,st)),'gq')}</div></div>`}).join('')+
+ r.lines.map((l,i)=>{return`<div class="card" id="lc${i}" style="margin-top:6px;padding:8px 10px">${lcIn(i)}</div>`}).join('')+
  `${r.src==='TC'?'<div class="card" style="margin-top:6px;padding:8px 10px"><b>Dao cũ nhận lại</b> <span class="mute">(không bắt buộc)</span><div class="row" style="margin:6px 0 0"><input id="bq" type="number" min="0" inputmode="numeric" placeholder="Số lượng" style="flex:1;min-width:0"><select id="bs" style="flex:1"><option value="">Tình trạng</option><option>NG</option><option>OK</option></select></div></div>':''}<button class="btn big" id="cb" style="width:100%;margin-top:8px">📷 Quét mã đối chiếu (không bắt buộc)</button>${camBox}<datalist id="dlGv"></datalist><input id="sc" list="dlGv" placeholder="Gõ mã, tên hoặc quét (gợi ý nhanh), rồi Enter" autocomplete="off" style="width:100%;margin-top:6px"><div class="err" id="er"></div><div class="row"><button class="btn" id="mc">Huỷ</button><button class="btn primary" id="mok">Xác nhận đã giao</button></div>`);
  $('#mc').onclick=closeModal;
+ const sCand=i=>{const o=r.lines[i].code,cat=catOf(S.items[o]),used=new Set(r.lines.map((x,j)=>j===i?'':ec(j)));return Object.keys(S.items).filter(k=>k!==o&&!used.has(k)&&catOf(S.items[k])===cat&&((c[k]&&c[k].stock)||0)>0).sort(natural)};
+ const sApply=(i,k)=>{if(k===r.lines[i].code)delete mbox._sub[i];else mbox._sub[i]=k;mbox._ok.delete(i);$('#lc'+i).innerHTML=lcIn(i);{const q=$('#gq'+i);if(q)q.dataset.i=i}refreshDl();toast(k===r.lines[i].code?'Về mã gốc.':'Đã đổi sang '+k+'.')};
+ if(mbox._gh){mbox.removeEventListener('click',mbox._gh);mbox.removeEventListener('change',mbox._gc);mbox.removeEventListener('keydown',mbox._gk)}
+ const sMatch=(i,v)=>{v=lowc(v).trim();const cs=sCand(i);if(!v)return{c:cs,ex:null};const ex=cs.find(k=>lowc(k)===v||lowc((S.items[k]||{}).barcode)===v);return{c:cs.filter(k=>[k,(S.items[k]||{}).name,(S.items[k]||{}).spec].some(x=>lowc(x).includes(v))),ex}};
+ mbox._gh=e=>{const b=e.target.closest('[data-sub]'),x=e.target.closest('[data-subx]');
+  if(b){const i=+b.dataset.sub,sp=$('#sp'+i);if(sp.innerHTML){sp.innerHTML='';return}const cs=sCand(i);
+   sp.innerHTML=`<datalist id="dlsub${i}">${cs.slice(0,300).map(k=>`<option value="${esc(k)}">${esc((S.items[k]||{}).name||'')} · tồn ${c[k].stock}</option>`).join('')}</datalist><input id="spi${i}" data-spi="${i}" list="dlsub${i}" placeholder="Gõ mã hoặc tên mã thay thế (cùng loại, còn tồn)" autocomplete="off" style="width:100%;margin-top:6px"><div class="mute" id="spm${i}">${cs.length?cs.length+' mã cùng loại còn tồn.':'Không có mã cùng loại nào còn tồn.'}</div>`;const inp=$('#spi'+i);if(inp)inp.focus();return}
+  if(x){const i=+x.dataset.subx;sApply(i,r.lines[i].code)}};
+ mbox._gc=e=>{const t=e.target.closest('[data-spi]');if(!t)return;const i=+t.dataset.spi,m=sMatch(i,t.value);if(m.ex)sApply(i,m.ex)};
+ mbox._gk=e=>{const t=e.target.closest&&e.target.closest('[data-spi]');if(!t||e.key!=='Enter')return;e.preventDefault();const i=+t.dataset.spi,m=sMatch(i,t.value),sm=$('#spm'+i);
+  if(m.ex){sApply(i,m.ex);return}if(m.c.length===1){sApply(i,m.c[0]);return}if(sm)sm.textContent=m.c.length?m.c.length+' mã khớp, gõ thêm để chọn.':'Không có mã cùng loại, còn tồn khớp.'};
+ mbox.addEventListener('click',mbox._gh);mbox.addEventListener('change',mbox._gc);mbox.addEventListener('keydown',mbox._gk);
  document.querySelectorAll('.gq').forEach((el,i)=>{el.dataset.i=i});
  const lowc=x=>String(x==null?'':x).toLowerCase();
- const findL=v=>{v=lowc(v).trim();if(!v)return[];const o=[];r.lines.forEach((l,i)=>{if(mbox._ok.has(i))return;const it=S.items[l.code]||{};if([l.code,it.name,it.barcode,it.spec].some(x=>lowc(x).includes(v)))o.push(i)});return o};
- const refreshDl=()=>{const d=$('#dlGv');if(d)d.innerHTML=r.lines.map((l,i)=>mbox._ok.has(i)?'':`<option value="${esc(l.code)}">${esc((S.items[l.code]||{}).name||'')}</option>`).join('')};
+ const findL=v=>{v=lowc(v).trim();if(!v)return[];const o=[];r.lines.forEach((l,i)=>{if(mbox._ok.has(i))return;const cd=ec(i),it=S.items[cd]||{};if([cd,it.name,it.barcode,it.spec].some(x=>lowc(x).includes(v)))o.push(i)});return o};
+ const refreshDl=()=>{const d=$('#dlGv');if(d)d.innerHTML=r.lines.map((l,i)=>mbox._ok.has(i)?'':`<option value="${esc(ec(i))}">${esc((S.items[ec(i)]||{}).name||'')}</option>`).join('')};
  const mark=i=>{const el=$('#ln'+i);if(el){el.textContent='✓ đã đối chiếu';el.className='tag RUN'}refreshDl()};
  refreshDl();
  const apply=val=>{const v=String(val||'').trim().toLowerCase();if(!v)return false;
-  for(let i=0;i<r.lines.length;i++){if(mbox._ok.has(i))continue;const it=S.items[r.lines[i].code]||{};
-   if([r.lines[i].code,it.barcode].filter(Boolean).some(x=>String(x).toLowerCase()===v)){mbox._ok.add(i);mark(i);$('#sm').textContent='';if(mbox._ok.size===r.lines.length)stopCam();return true}}
+  for(let i=0;i<r.lines.length;i++){if(mbox._ok.has(i))continue;const it=S.items[ec(i)]||{};
+   if([ec(i),it.barcode].filter(Boolean).some(x=>String(x).toLowerCase()===v)){mbox._ok.add(i);mark(i);$('#sm').textContent='';if(mbox._ok.size===r.lines.length)stopCam();return true}}
   $('#sm').textContent='Mã "'+String(val).slice(0,40)+'" không khớp vật tư nào còn lại trong yêu cầu.';return false};
  mbox._apply=apply;
  $('#sc').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const v=$('#sc').value.trim(),m=findL(v);
-   const exact=r.lines.some((l,i)=>!mbox._ok.has(i)&&[l.code,(S.items[l.code]||{}).barcode].filter(Boolean).some(x=>lowc(x)===lowc(v)));
-   if(!exact&&m.length===1)apply(r.lines[m[0]].code);else apply(v);$('#sc').value=''}});
+   const exact=r.lines.some((l,i)=>!mbox._ok.has(i)&&[ec(i),(S.items[ec(i)]||{}).barcode].filter(Boolean).some(x=>lowc(x)===lowc(v)));
+   if(!exact&&m.length===1)apply(ec(m[0]));else apply(v);$('#sc').value=''}});
  $('#sc').addEventListener('input',e=>{const v=$('#sc').value.trim(),sm=$('#sm');if(!sm)return;if(!v){sm.textContent='';return}const m=findL(v);
-   if(e.inputType==null||e.inputType==='insertReplacementText'){if(m.length&&r.lines.some((l,i)=>!mbox._ok.has(i)&&lowc(l.code)===lowc(v))){apply(v);$('#sc').value='';return}}
-   sm.textContent=m.length===1?'→ '+r.lines[m[0]].code+' '+((S.items[r.lines[m[0]].code]||{}).name||'')+' · bấm Enter để đối chiếu':m.length>1?m.length+' mã khớp, gõ thêm để chọn':'Không có mã nào khớp trong yêu cầu.'});
+   if(e.inputType==null||e.inputType==='insertReplacementText'){if(m.length&&r.lines.some((l,i)=>!mbox._ok.has(i)&&lowc(ec(i))===lowc(v))){apply(v);$('#sc').value='';return}}
+   sm.textContent=m.length===1?'→ '+ec(m[0])+' '+((S.items[ec(m[0])]||{}).name||'')+' · bấm Enter để đối chiếu':m.length>1?m.length+' mã khớp, gõ thêm để chọn':'Không có mã nào khớp trong yêu cầu.'});
  $('#cb').onclick=()=>startCam(apply,$('#sm'));
  $('#mok').onclick=async()=>{
   if(!needWho())return;const given=[];let bad='';
-  document.querySelectorAll('.gq').forEach(el=>{const i=+el.dataset.i,l=r.lines[i],q=Math.round(+el.value);const st=c[l.code]?c[l.code].stock:0;
-   if(!(q>=0)){bad='Số lượng không hợp lệ.';return}if(q>st){bad='Không xuất vượt tồn: '+l.code+' chỉ còn '+st+'.';return}
-   if(q>0){if(!S.items[l.code]){bad='Mã '+l.code+' chưa có trong danh mục.';return}given.push({code:l.code,qty:q})}});
+  document.querySelectorAll('.gq').forEach(el=>{const i=+el.dataset.i,l=r.lines[i],cd=ec(i),q=Math.round(+el.value);const st=c[cd]?c[cd].stock:0;
+   if(!(q>=0)){bad='Số lượng không hợp lệ.';return}if(q>st){bad='Không xuất vượt tồn: '+cd+' chỉ còn '+st+'.';return}
+   if(q>0){if(!S.items[cd]){bad='Mã '+cd+' chưa có trong danh mục.';return}given.push(Object.assign({code:cd,qty:q},l.slot?{slot:l.slot}:{},cd!==l.code?{from:l.code}:{}))}});
   if(bad){$('#er').textContent=bad;return}if(!given.length){$('#er').textContent='Không có dòng nào để xuất. Dùng Từ chối nếu không giao.';return}
   $('#mok').disabled=true;
-  for(let i=0;i<given.length;i++)await addTx({type:'OUT',code:given[i].code,qty:given[i].qty,machine:r.machine,note:(r.src==='TC'?'Thay dao · ':'')+'Yêu cầu của '+r.by,reqId:r.id},'out_'+r.id+'_'+given[i].code);
+  for(let i=0;i<given.length;i++)await addTx(Object.assign({type:'OUT',code:given[i].code,qty:given[i].qty,machine:r.machine,note:(r.src==='TC'?'Thay dao · ':'')+'Yêu cầu của '+r.by+(given[i].from?' · thay cho '+given[i].from:''),reqId:r.id},given[i].from?{sub:given[i].from}:{}),'out_'+r.id+'_'+given[i].code);
   const bq=$('#bq')?Math.round(+$('#bq').value):0,bs=$('#bs')?$('#bs').value:'',back=(bq>0||bs)?{qty:bq>0?bq:0,status:bs}:null;
   await db.doc('inv_req/'+r.id).update({status:'DONE',given,...(back?{back}:{}),handler:who(),handlerId:myId||null,doneAt:Date.now(),scanned:mbox._ok.size===r.lines.length});stopCam();closeModal();toast('Đã xuất kho.')}}
 let cam=null;
